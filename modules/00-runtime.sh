@@ -229,7 +229,7 @@ read_version() {  # 检出根 -> 版本号（package.json 优先，否则用目�
 #   * 外部模组（exec）装在 $RDSH_MODULE_LOCAL/<id>/<ver>/，清单是 module.json；
 #     不 source、只 exec —— 网络来的代码绝不进主进程。
 # =============================================================================
-RDSH_VERSION="2.1.0"
+RDSH_VERSION="2.2.0"
 RDSH_MODULE_IFACE=2
 RDSH_EXEC_IFACE=1
 RDSH_MODULE_DIR="${RDSH_MODULE_DIR:-${RDSH_SELF_DIR:-$MANAGE_ROOT}/modules}"
@@ -451,7 +451,7 @@ rdsh_boot() {
     :
   else
     case "$cmd" in
-      base|fetch|help|-h|--help|version|--version|-V|doctor|scan|secrets|bridge|plugins|plugin|selfcheck|check|selfupdate|self-update|module|mod ) : ;;
+      base|fetch|help|-h|--help|version|--version|-V|doctor|scan|secrets|bridge|plugins|plugin|selfcheck|check|selfupdate|self-update|module|mod|index|search ) : ;;
       restart|state|du|trash|trashcan|restore|retire|settings|setting|uninstall|wake|compat ) ALLOW_NO_ENTRIES=1; load_map; collect_entries; sort_entries ;;
       * ) load_map; collect_entries; sort_entries ;;
     esac

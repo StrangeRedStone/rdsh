@@ -12,7 +12,7 @@
 
 **内置模组 = `modules/*.sh`**：功能全部在这里（`kind=shell`，文件头自带清单，由运行时载入）。命令 → 模组只认清单，不再维护第二份命令表。
 
-**外部模组 = `kind=exec`**：独立可执行文件，装在 `$BASE/.dsh-suite/modules/`，运行时只 `exec`、不 `source`；可从网络索引安装（`rdsh module install`，默认 dry-run、sha256 硬校验）。
+**外部模组 = `kind=exec`**：独立可执行文件，装在 `$BASE/.dsh-suite/modules/`，运行时只 `exec`、不 `source`；可从网络索引安装（`rdsh module install`，默认直接安装、sha256 硬校验）。
 
 **附属**：主脚本**没有实现**的能力放在独立脚本里，模组通过 `!脚本` 转发；每个附属可**单独阅读**，全部收在 [`docs/附属/`](docs/附属/)。
 
@@ -51,7 +51,8 @@
 | `rdsh` / `rdsh run [版本\|序号\|路径]…` | 列表菜单 / 启动 1..N 个实例（默认**后台化** + 端口**递增**；`--dry-run` 预览，`--foreground` 占终端） |
 | `rdsh stop [目标\|端口]` | 停实例：默认停"**端口最大的那一个**"（后进先出）；`--all` 从大到小、`--port N` 点名、`--dry-run` 只打印、`--probe` 只验投递链路 |
 | `rdsh list` | 列版本（检出状态 / 数据目录） |
-| `rdsh module list\|index\|search\|sources\|install\|remove\|check` | **模组管理**：列内置/已装；网络索引（多源，`--refresh`）；安装外部模组（默认 dry-run，`--yes` 才落盘，sha256 硬校验，网络只允许 `exec`）；移除进回收站；校验哈希/接口/依赖 |
+| `rdsh module list\|index\|search\|...` | **模组管理**：列内置/已装；网络索引（多源，`--refresh`）；安装外部模组（**默认直接安装**，`--dry-run` 只出计划，sha256 硬校验，网络只允许 `exec`）；移除进回收站；校验哈希/接口/依赖 |
+| `rdsh index [N]` / `rdsh search <关键词>` | `rdsh module index` / `search` 的顶层简写；`index 5` 只看最近 5 条 |
 | `rdsh compat [--json]` | **兼容性矩阵**：加载器/模组 iface、已装 DSH 版本与各模组声明的 `dsh=` 范围；退出码 0/1/2 |
 | `rdsh version` | 加载器版本、模块/外部能力 iface、模组目录 |
 | `rdsh status` | 运行实例（全部端口，含 `debug:<id>` 与"你所在的实例"）+ 数据总览 |
@@ -65,7 +66,7 @@
 | `rdsh restore --list` / `--type <类> [--from <源>] [--file <路径>] [--diff] [--merge] [--yes]` | 从**本地快照 / 本地克隆 / 远端仓库**恢复。`data`/`state` **只认本地源**；凭据默认不恢复（`--with-creds`）；记忆三库默认**按条目追加**；覆盖前既有目标整体进回收站；收尾自动调 `doctor` |
 | `rdsh logs [-f] [-o] [--clean] [版本]` | 查看启动日志（显示时自动打码 token；按端口分家） |
 | `rdsh base [路径] [--unset]` | 查看 / 设置基目录（只改指向，**不搬数据**） |
-| `rdsh fetch --list / <版本>` | 从 GitHub 列举 / 下载版本（默认 `git clone --depth 1`；`--tarball` 走归档，无 `.git`）。`--list` 默认显示**最近 20 个**，默认渠道 **alpha+rc**；`--limit N`/`--all` 看更多，`--rc`/`--alpha`/`--stable` 过滤 |
+| `rdsh fetch [5] [rc\|alpha] / <版本>` | 从 GitHub 列举 / 下载版本（默认 `git clone --depth 1`；`--tarball` 走归档，无 `.git`）。不带版本即列举：默认**最近 20 个、全部渠道**；`fetch 5` 看 5 条，`fetch rc 3` 只看 rc；`-n N`/`-a` 看更多，`-r`/`-A` 过滤 |
 | `rdsh du [--purge <类>] [--older-than Nd] [--yes] [--force] [--json]` | **衍生物账本**：回收站 / 备份快照 / 调试沙箱 / fetch 临时 / 注册表陈旧 / 启动日志的体积与份数。**默认只列不删**；`--purge` 才是真删（备份类必须给 `--older-than`；回收项小于 `RDSH_TRASH_KEEP_DAYS`（默认 7 天）要 `--force`） |
 | `rdsh trash ls / restore <条目名\|--last> [--force]` | **回收站**（"永不 rm"的落点）：每个条目自带清单（原路径 / 体积 / 原因 / 逐项还原命令 / 跨设备标记）。`restore` 目标已存在则跳过不覆盖，`--force` 才腾位 |
 | `bootstrap.sh [--base <路径>] [--from <目录\|tarball>] [--with-dsh <版本>] [--dry-run]` | **自举安装**：新机器上还没有 rdsh 时用它（独立可跑）。七步：依赖自检 → 取本体（clone / 离线）→ 建目录 → **写配置（只补缺键）** → 落 `rdsh` 入口软链 → 可选装一个 dsh → 三条只读命令验收。全程留日志 |

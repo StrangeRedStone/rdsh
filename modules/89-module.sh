@@ -8,6 +8,8 @@
 # rdsh-module: iface=2
 # rdsh-module: summary=模组管理：本地清单、网络索引（多源）、安装/移除/校验
 # rdsh-module: command=module|mod:cmd_module
+# rdsh-module: command=index:cmd_index
+# rdsh-module: command=search:cmd_search
 # rdsh-module: end
 
 MODULE_INDEX_TTL="${RDSH_MODULE_INDEX_TTL:-3600}"
@@ -98,7 +100,13 @@ module_index_merged_dev() {  # <refresh> → 合并后的 JSON 路径
     rm -f "$nd"
     die "所有索引源都拿不到（网络/URL 问题）。可设 RDSH_MODULE_INDEXES 指向本地 file://…"
   fi
-  jq -s '{schema:1, modules:.}' "$nd" > "$dir/merged.json" || { rm -f "$nd"; die '合并索引失败'; }
+  # 多源合并：同一 id@version 只留**第一个**（源顺序即优先级），避免远端+本地兜底把条目显示两遍
+  jq -s '
+    reduce .[] as $m ({seen:{}, out:[]};
+      ($m.id + "@" + ($m.version|tostring)) as $k
+      | if .seen[$k] then . else .seen[$k] = true | .out += [$m] end)
+    | {schema:1, modules:.out}' "$nd" > "$dir/merged.json" \
+    || { rm -f "$nd"; die '合并索引失败'; }
   rm -f "$nd"
   printf '%s' "$dir/merged.json"
 }
@@ -148,11 +156,12 @@ cmd_module_index() {
     case "$a" in
       --refresh|-f) refresh=1; shift ;;
       --json) json=1; shift ;;
-      --all) show_all=1; shift ;;
+      --all|-a) show_all=1; shift ;;
       --limit|-n)
         [ $# -ge 2 ] || die '--limit 需要数字'
         limit="$2"; shift 2 ;;
       --limit=*) limit="${a#*=}"; shift ;;
+      [0-9]*) limit="$a"; shift ;;
       *) die "未知参数：$a" ;;
     esac
   done
@@ -175,7 +184,7 @@ cmd_module_index() {
     printf '  %-18s %-10s %-8s %-6s %-28s %s\n' "$id" "$ver" "$kind" "$iface" "${rdshreq:--}" "$summary"
   done
   rdsh_list_footer "$n_shown" "$total" '模组'
-  printf '\n安装：rdsh module install <id>[@版本]（默认 dry-run，--yes 才落盘）\n'
+  printf '\n安装：rdsh module install <id>[@版本]（默认直接安装；--dry-run 只出计划）\n'
 }
 
 cmd_module_search() {
@@ -188,7 +197,7 @@ cmd_module_search() {
         [ $# -ge 2 ] || die '--limit 需要数字'
         limit="$2"; shift 2 ;;
       --limit=*) limit="${a#*=}"; shift ;;
-      --all) show_all=1; shift ;;
+      --all|-a) show_all=1; shift ;;
       -*) die "未知参数：$a" ;;
       *) kw="$a"; shift ;;
     esac
@@ -220,17 +229,17 @@ cmd_module_sources() {
 }
 
 cmd_module_install() {
-  local spec="" yes=0 dry=1 force=0 a id ver merged entry kind url sha size rdshreq dshreq summary
+  local spec="" dry=0 force=0 a id ver merged entry kind url sha size rdshreq dshreq summary
   for a in "$@"; do
     case "$a" in
-      --yes|-y) yes=1; dry=0 ;;
+      --yes|-y) : ;;                       # 兼容旧写法；默认已直接安装
       --dry-run|-n) dry=1 ;;
       --force) force=1 ;;
       -*) die "未知参数：$a" ;;
       *) spec="$a" ;;
     esac
   done
-  [ -n "$spec" ] || die '用法: rdsh module install <id>[@版本] [--dry-run] [--yes] [--force]'
+  [ -n "$spec" ] || die '用法: rdsh module install <id>[@版本] [--dry-run] [--force]'
   id="${spec%%@*}"; ver=""
   [ "$spec" != "$id" ] && ver="${spec#*@}"
   [ -n "$id" ] || die '模组 id 不能为空'
@@ -265,7 +274,7 @@ cmd_module_install() {
   printf '  来源：%s\n  sha256：%s\n  落点：%s\n  rdsh：%s  dsh：%s\n  简介：%s\n' \
     "$url" "$sha" "$dest" "${rdshreq:--}" "${dshreq:--}" "$summary"
   if [ "$dry" = "1" ]; then
-    printf '（dry-run；确认后加 --yes 才下载安装）\n'; return 0
+    printf '（dry-run；去掉 --dry-run 才下载安装）\n'; return 0
   fi
   (
     local tmp; tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
@@ -347,20 +356,22 @@ rdsh module —— 模组管理（规范 v2）
 
 用法:
   rdsh module list                       列内置/已安装外部模组与索引源
-  rdsh module index [--refresh] [--json] [--limit N|--all]
+  rdsh index [--refresh] [--json] [N|-n N|-a]
+  rdsh module index [--refresh] [--json] [N|-n N|-a]
                                          列网络索引里的可安装外部模组（默认最近 20 个）
-  rdsh module search <关键词> [--limit N|--all]
+  rdsh search <关键词> [-n N|-a]
+  rdsh module search <关键词> [-n N|-a]
                                          搜索引（默认最近 20 个）
   rdsh module sources                    列索引源（多源按顺序合并）
-  rdsh module install <id>[@版本] [--dry-run] [--yes] [--force]
-                                         安装外部模组；默认 dry-run，--yes 才落盘
+  rdsh module install <id>[@版本] [--dry-run] [--force]
+                                         安装外部模组；默认直接安装，--dry-run 只出计划
   rdsh module remove <id> [--dry-run] [--yes]
                                          移除（整体进回收站）
   rdsh module check [--deep]             校验已安装外部模组（哈希/接口/依赖）
 
 约定:
   * 网络模组只允许 kind=exec：独立进程，不 source 进主进程；shell 模组只随 rdsh 分发。
-  * 安装必须带 sha256；哈希不符直接拒绝。默认只出计划。
+  * 安装必须带 sha256；哈希不符直接拒绝。默认直接安装；--dry-run 只出计划。
   * 索引源：RDSH_MODULE_INDEXES="url1 url2" 或 ~/.config/rdsh/module-sources（每行一个 URL）。
 USAGE
 }
@@ -379,3 +390,7 @@ cmd_module() {
     *) die "用法: rdsh module list|index|search|sources|install|remove|check（--help 看全）" ;;
   esac
 }
+
+# 顶层简写：rdsh index / rdsh search
+cmd_index() { cmd_module_index "$@"; }
+cmd_search() { cmd_module_search "$@"; }

@@ -16,15 +16,18 @@ usage_fetch() {
 rdsh fetch —— 列举 / 拉取 dsh 版本
 
 用法:
-  rdsh fetch --list [--limit N|--all] [--rc|--alpha|--stable|--all-channels] [--refresh]
-      列举远端版本。默认显示最近 20 个；默认渠道 alpha+rc。
-      --limit N        显示 N 个（默认 20）
-      --all            显示全部匹配
-      --rc / --alpha / --stable / --all-channels
-                       只显示所选渠道（可组合；默认 alpha+rc）
-      --refresh        忽略 10 分钟缓存，重新查远端
-  rdsh fetch <版本> [--tarball|--git] [--full] [--install] [--dry-run] [--dir 名字]
-      拉取指定版本（默认 git clone --depth 1；--tarball 走归档）。
+  rdsh fetch [5] [rc|alpha] [选项]     列举远端版本（默认最近 20 个，全部渠道）
+  rdsh fetch <版本> [选项]              拉取指定版本
+
+列举:
+  rdsh fetch          最近 20 个
+  rdsh fetch 5        最近 5 个（纯数字 = 条数）
+  rdsh fetch rc       只看 rc；alpha 同理
+  rdsh fetch rc 5     只看 rc，最近 5 个
+  rdsh fetch -a       全部
+选项: -n/--limit N  -a/--all  -r/--rc  -A/--alpha  -l/--list  --refresh
+
+拉取: --tarball | --git | --full | --install | --dry-run | --dir 名字
 USAGE
 }
 
@@ -67,7 +70,7 @@ all_remote_tags() {  # 带 10 分钟磁盘缓存的远端 tag；--refresh 强制
 }
 cmd_fetch() {
   local list=0 tarball=0 gitmode=1 full=0 do_install=0 dry=0 dirname="" ver=""
-  local limit show_all=0 ch_alpha=0 ch_rc=0 ch_stable=0 ch_set=0 a
+  local limit show_all=0 only_alpha=0 only_rc=0 a
   limit="$(rdsh_list_default_limit)"
   while [ $# -gt 0 ]; do
     a="$1"
@@ -83,30 +86,45 @@ cmd_fetch() {
         [ $# -ge 2 ] || die '--limit 需要数字'
         limit="$2"; shift 2 ;;
       --limit=*) limit="${a#*=}"; shift ;;
-      --all) show_all=1; shift ;;
-      --rc) ch_rc=1; ch_set=1; shift ;;
-      --alpha) ch_alpha=1; ch_set=1; shift ;;
-      --stable) ch_stable=1; ch_set=1; shift ;;
-      --all-channels) ch_alpha=1; ch_rc=1; ch_stable=1; ch_set=1; shift ;;
+      --all|-a) show_all=1; shift ;;
+      --rc|-r) only_rc=1; shift ;;
+      --alpha|-A) only_alpha=1; shift ;;
       --dir)
         [ $# -ge 2 ] || die '--dir 需要名字'
         dirname="$2"; shift 2 ;;
       --dir=*) dirname="${a#*=}"; shift ;;
       -h|--help) usage_fetch; return 0 ;;
-      -*) die "未知选项：$a（用 rdsh help 看用法）" ;;
-      *) ver="$a"; shift ;;
+      -*) die "未知选项：$a（用 rdsh fetch --help）" ;;
+      *)
+        case "$a" in
+          rc|RC) only_rc=1; list=1 ;;
+          alpha|ALPHA) only_alpha=1; list=1 ;;
+          all|ALL) show_all=1; list=1 ;;
+          *)
+            if [[ "$a" =~ ^[0-9]+$ ]]; then
+              limit="$a"; list=1
+            else
+              ver="$a"; list=0
+            fi
+            ;;
+        esac
+        shift ;;
     esac
   done
+  [ -n "$ver" ] || list=1
   rdsh_list_check_limit "$limit"
-  # 默认渠道：alpha + rc（用户 2026-12-08 定）；显式给渠道旗标后只显示所选的。
-  [ "$ch_set" = "1" ] || { ch_alpha=1; ch_rc=1; ch_stable=0; }
-  local chlabel=""
-  [ "$ch_alpha" = "1" ] && chlabel="$chlabel alpha"
-  [ "$ch_rc" = "1" ] && chlabel="$chlabel rc"
-  [ "$ch_stable" = "1" ] && chlabel="$chlabel stable"
+  # 默认全部渠道；只有显式给 -r/-A 才过滤。dsh 目前没有 stable tag，不单列 stable。
+  local chmode="all" chlabel="全部"
+  if [ "$only_rc" = "1" ] && [ "$only_alpha" = "1" ]; then
+    chmode="both"; chlabel="alpha+rc"
+  elif [ "$only_rc" = "1" ]; then
+    chmode="rc"; chlabel="rc"
+  elif [ "$only_alpha" = "1" ]; then
+    chmode="alpha"; chlabel="alpha"
+  fi
 
   if [ "$list" = "1" ]; then
-    log "远端版本（$REMOTE_URL ｜ tag 前缀 $TAG_PREFIX ｜ ✅ = 本机已有 ｜ 渠道：${chlabel# }）："
+    log "远端版本（$REMOTE_URL ｜ tag 前缀 $TAG_PREFIX ｜ ✅ = 本机已有 ｜ 渠道：${chlabel}）："
     # 本机已有版本：按**目录里的 package.json 版本号**判定，不依赖目录命名（历史上带/不带 v 两种都有）
     local localvers="" d v mark
     for d in "$MANAGE_ROOT"/*/; do
@@ -115,11 +133,12 @@ cmd_fetch() {
     done
     local tags filtered total shown n_shown
     tags="$(all_remote_tags | sort -Vr)"
-    filtered="$(printf '%s\n' "$tags" | awk -v a="$ch_alpha" -v r="$ch_rc" -v s="$ch_stable" '
+    filtered="$(printf '%s\n' "$tags" | awk -v mode="$chmode" '
       NF == 0 { next }
-      /-alpha\./ { if (a) print; next }
-      /-rc\./    { if (r) print; next }
-                 { if (s) print }')"
+      mode == "rc"    && $0 !~ /-rc\./    { next }
+      mode == "alpha" && $0 !~ /-alpha\./ { next }
+      mode == "both"  && $0 !~ /-(alpha|rc)\./ { next }
+      { print }')"
     total="$(printf '%s\n' "$filtered" | grep -c . || true)"
     if [ "$show_all" = "1" ]; then
       shown="$filtered"
@@ -135,11 +154,10 @@ cmd_fetch() {
     done <<< "$shown"
     [ -s /tmp/rdsh-ls-remote.err ] && warn "git stderr：$(head -2 /tmp/rdsh-ls-remote.err)"
     rdsh_list_footer "$n_shown" "$total" '版本'
-    printf '  渠道过滤：--alpha / --rc / --stable / --all-channels（默认 alpha+rc）\n'
     return 0
   fi
 
-  [ -n "$ver" ] || die '用法: rdsh fetch <版本>（用 rdsh fetch --list 看可选）'
+  [ -n "$ver" ] || die '用法: rdsh fetch <版本>（rdsh fetch --help）'
   local tag="$TAG_PREFIX$ver"
   # 本地检查先做：目标已存在就不必联网。
   # 同版本再次 fetch = 同版本共存（B7）：默认目录名撞车时**自动加次号**（max+1，含墓碑，绝不重用）

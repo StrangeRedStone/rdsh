@@ -30,11 +30,11 @@ has() { case "$1" in *"$2"*) ok "$3" ;; *) bad "$3（缺：$2）" ;; esac; }
 
 run() { env -u RDSH_MODULE_DIR -u RDSH_MODULE_LOCAL -u RDSH_MODULE_INDEXES \
         RDSH_CONFIG="$B/rdsh-config" RDSH_BASE="$B" RDSH_MODULE_LOCAL="$B/.dsh-suite/modules" \
-        RDSH_MODULE_INDEXES="$B/index.json" bash "$RD" "$@" </dev/null; }
+        RDSH_MODULE_INDEXES="${IDX:-$B/index.json}" bash "$RD" "$@" </dev/null; }
 
 echo '--- 1) 加载器 / 版本 / 帮助 / 自检 ---'
 out="$(run version 2>&1)"; rc=$?
-[ "$rc" = 0 ] && has "$out" '2.1.0' 'rdsh version 报 2.1.0'
+[ "$rc" = 0 ] && has "$out" '2.2.0' 'rdsh version 报 2.2.0'
 out="$(run help 2>&1)"; rc=$?
 [ "$rc" = 0 ] && has "$out" 'rdsh module' 'help 列出 module 命令'
 run selfcheck >/dev/null 2>&1 && ok 'selfcheck 通过' || bad 'selfcheck 失败'
@@ -71,11 +71,17 @@ out="$(run module index --limit 1 2>&1)"
 case "$out" in *'显示 1 / 3 个模组'*) ok 'module index --limit 1（1/3）' ;; *) bad 'module index --limit 1 窗口不对' ;; esac
 out="$(run module index --all 2>&1)"
 case "$out" in *'显示 3 / 3 个模组'*) ok 'module index --all（3/3）' ;; *) bad 'module index --all 窗口不对' ;; esac
+out="$(run index 1 2>&1)"
+case "$out" in *'显示 1 / 3 个模组'*) ok 'rdsh index 1 简写（1/3）' ;; *) bad 'rdsh index 1 简写不对' ;; esac
+out="$(run search x-hello 2>&1)"
+case "$out" in *'x-hello'*) ok 'rdsh search 简写' ;; *) bad 'rdsh search 简写不对' ;; esac
+out="$(IDX="$B/index.json $B/index.json" run index -a 2>&1)"
+case "$out" in *'显示 3 / 3 个模组'*) ok '多索引源去重（仍 3/3）' ;; *) bad '多索引源出现重复' ;; esac
 
-run module install x-hello >/dev/null 2>&1
-[ ! -e "$B/.dsh-suite/modules/x-hello" ] && ok '默认 dry-run 不落盘' || bad 'dry-run 竟然落盘'
-out="$(run module install x-hello --yes 2>&1)"; rc=$?
-[ "$rc" = 0 ] && [ -x "$B/.dsh-suite/modules/x-hello/current/bin/x-hello.sh" ] && ok '安装后 current/bin 可执行' || { bad '安装失败'; echo "$out" | tail -3; }
+out="$(run module install x-hello --dry-run 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ ! -e "$B/.dsh-suite/modules/x-hello" ] && ok '--dry-run 不落盘' || bad '--dry-run 竟然落盘'
+out="$(run module install x-hello 2>&1)"; rc=$?
+[ "$rc" = 0 ] && [ -x "$B/.dsh-suite/modules/x-hello/current/bin/x-hello.sh" ] && ok '默认直接安装，current/bin 可执行' || { bad '安装失败'; printf '%s\n' "$out" | tail -3; }
 out="$(run hello a b 2>&1)"; rc=$?
 [ "$rc" = 0 ] && has "$out" 'hello:a b' '外部模组命令可派发'
 out="$(run module check 2>&1)"; rc=$?

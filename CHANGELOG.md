@@ -2,6 +2,22 @@
 
 本文件记录 rdsh 的显著变更。日期为实测/提交日期。
 
+## 2.2.0 — 2026-12-08
+
+> 主题：**精简命令 + 默认全渠道 + 安装不再默认 dry-run**（按人工测试回执）。
+
+### 变更
+
+- `rdsh fetch --list` 默认显示**全部渠道**（alpha/rc/stable 有什么显示什么）；
+  `-r/--rc`、`-A/--alpha` 才过滤；去掉 `--stable`/`--all-channels`。
+- `rdsh fetch` 本身即可列举（不必再敲 `--list`）；纯数字参数当条数：
+  `rdsh fetch`、`rdsh fetch 5`、`rdsh fetch rc 3`、`rdsh fetch alpha 3`、`rdsh fetch -a`。
+- 短选项：`-n/--limit`、`-a/--all`、`-r/--rc`、`-A/--alpha`；长选项仍兼容。
+- 新增顶层简写 `rdsh index [N]` 与 `rdsh search <关键词>`（等价 `rdsh module index/search`）。
+- `rdsh module index` 支持位置条数（`rdsh index 5`）；多索引源按 `id@version` 去重（同一条不再显示两遍）。
+- **`rdsh module install` 默认直接安装**，`--dry-run` 才只出计划；`--yes` 仍接受但不再需要。
+- 版本 2.1.0 → 2.2.0；`smoke-fetch` 与 `smoke-module` 同步更新。
+
 ## 2.1.0 — 2026-12-08
 
 > 主题：**可下载清单的显示规则**（fetch / module index / module search）。
