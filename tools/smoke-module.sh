@@ -34,7 +34,7 @@ run() { env -u RDSH_MODULE_DIR -u RDSH_MODULE_LOCAL -u RDSH_MODULE_INDEXES \
 
 echo '--- 1) 加载器 / 版本 / 帮助 / 自检 ---'
 out="$(run version 2>&1)"; rc=$?
-[ "$rc" = 0 ] && has "$out" '2.2.0' 'rdsh version 报 2.2.0'
+[ "$rc" = 0 ] && has "$out" '2.2.1' 'rdsh version 报 2.2.1'
 out="$(run help 2>&1)"; rc=$?
 [ "$rc" = 0 ] && has "$out" 'rdsh module' 'help 列出 module 命令'
 run selfcheck >/dev/null 2>&1 && ok 'selfcheck 通过' || bad 'selfcheck 失败'

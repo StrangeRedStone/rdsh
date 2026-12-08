@@ -229,7 +229,7 @@ read_version() {  # 检出根 -> 版本号（package.json 优先，否则用目�
 #   * 外部模组（exec）装在 $RDSH_MODULE_LOCAL/<id>/<ver>/，清单是 module.json；
 #     不 source、只 exec —— 网络来的代码绝不进主进程。
 # =============================================================================
-RDSH_VERSION="2.2.0"
+RDSH_VERSION="2.2.1"
 RDSH_MODULE_IFACE=2
 RDSH_EXEC_IFACE=1
 RDSH_MODULE_DIR="${RDSH_MODULE_DIR:-${RDSH_SELF_DIR:-$MANAGE_ROOT}/modules}"

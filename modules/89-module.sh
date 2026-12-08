@@ -12,7 +12,7 @@
 # rdsh-module: command=search:cmd_search
 # rdsh-module: end
 
-MODULE_INDEX_TTL="${RDSH_MODULE_INDEX_TTL:-3600}"
+MODULE_INDEX_TTL="${RDSH_MODULE_INDEX_TTL:-3600}"  # 兼容旧配置；远端索引现改为“有缓存即用，--refresh 才联网”
 
 module_index_cache_dir() {
   mkdir -p "$RDSH_MODULE_INDEX_CACHE" || die "建不了索引缓存目录：$RDSH_MODULE_INDEX_CACHE"
@@ -52,19 +52,17 @@ module_fetch_url() {  # <url> <out>
 }
 
 module_index_refresh_one() {  # <url> <refresh 0/1> <cache>
-  local url="$1" force="${2:-0}" cache="$3" age=999999 now tmp src
-  # 本地 file:// 源以文件 mtime 为准：索引改过就刷新，避免 TTL 内读到旧条目
+  local url="$1" force="${2:-0}" cache="$3" tmp src
+  # 本地 file:// 源以文件 mtime 为准：索引改过就刷新
   case "$url" in
     file://*) src="${url#file://}" ;;
     /*)       src="$url" ;;
     *)        src="" ;;
   esac
   [ -n "$src" ] && [ -f "$src" ] && [ -s "$cache" ] && [ "$src" -nt "$cache" ] && force=1
-  if [ "$force" != "1" ] && [ -s "$cache" ]; then
-    now=$(date +%s)
-    age=$(( now - $(stat -c %Y "$cache" 2>/dev/null || echo 0) ))
-    [ "$age" -le "$MODULE_INDEX_TTL" ] && return 0
-  fi
+  # 远端：有缓存就直接用（索引变化不频繁）；只有 --refresh 才联网。
+  # 这样断网/峰时不会让 rdsh index/search 卡在 curl 超时上。
+  if [ "$force" != "1" ] && [ -s "$cache" ]; then return 0; fi
   tmp="$cache.tmp.$$"
   if ! module_fetch_url "$url" "$tmp" 2>/dev/null; then
     rm -f "$tmp"
