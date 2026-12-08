@@ -10,7 +10,7 @@
 
 - `Rdsh.sh` 从 6147 行单体缩为加载器（bootstrap → `modules/00-runtime.sh` → `rdsh_boot`）；
   根解析、日志、清单、派发、版本比较都在运行时模组里。
-- 新增 `modules/*.sh` 共 28 个内置模组（`kind=shell`，iface 2），文件头带清单：
+- 新增 `modules/*.sh` 共 27 个内置模组 + 1 个运行时（`kind=shell`，iface 2），文件头带清单：
   `id/kind/version/iface/summary/command/rdsh/dsh`。命令 → 模组只认清单，不再有 `RD_CMDS` 第二份表。
 - 新增 **外部模组**（`kind=exec`）：装在 `$BASE/.dsh-suite/modules/<id>/<ver>/`，
   `current` 符号链接 + `module.json`；运行时只 `exec`、不 `source`。
