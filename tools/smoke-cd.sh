@@ -28,6 +28,8 @@ T="$(mktemp -d)"; B="$T/base"
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$B/rdsh" "$B/.dsh-suite/state" "$B/.dsh-suite/data"
 cp -p "$SRC" "$B/rdsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B/rdsh/modules" || true
 
 mkck() { # <目录名> <版本>
   local d="$B/rdsh/$1"

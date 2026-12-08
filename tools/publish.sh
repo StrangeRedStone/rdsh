@@ -37,7 +37,7 @@ scan_guard() {  # <模式: files|repo>
 }
 
 # ---- 白名单：只有这些文件会被发布（写死，不用通配符扫目录） ----
-FILES="Rdsh.sh migrate.sh reindex-workspaces.sh plugin-sync.sh rdsh-restart.sh patch-manager.sh doctor.sh scan-secrets.sh bootstrap.sh tools/lib-roots.sh plugins.d/rdsh-dvd.py plugins.d/rdsh-migrate.sh plugins.d/session-archive.sh plugins.d/README.md"
+FILES="Rdsh.sh index.json modules/00-runtime.sh modules/05-host.sh modules/10-entries.sh modules/15-instances.sh modules/20-launch.sh modules/25-debug.sh modules/30-lifecycle.sh modules/35-plugin.sh modules/38-data.sh modules/40-backup.sh modules/45-base.sh modules/50-logs.sh modules/55-state.sh modules/60-trash.sh modules/65-du.sh modules/68-trashcmd.sh modules/70-restore.sh modules/75-settings.sh modules/80-retire.sh modules/85-rename.sh modules/89-module.sh modules/90-selfupdate.sh modules/91-compat.sh modules/92-bridge.sh modules/94-restart.sh modules/96-fetch.sh modules/97-help.sh modules/98-selfcheck.sh migrate.sh reindex-workspaces.sh plugin-sync.sh rdsh-restart.sh patch-manager.sh doctor.sh scan-secrets.sh bootstrap.sh tools/lib-roots.sh plugins.d/rdsh-dvd.py plugins.d/rdsh-migrate.sh plugins.d/session-archive.sh plugins.d/README.md"
 
 usage() {
   echo "publish.sh —— 把本机的 rdsh 脚本集中进发布仓库（单向：本机 -> 仓库）"

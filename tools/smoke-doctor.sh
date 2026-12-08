@@ -32,12 +32,14 @@ mkdir -p "$B/dsh/tools"; cp -p "$(dirname "$(readlink -f "$SRC")")/tools/lib-roo
 
 # 夹具布局**从工具推导**（2026-10-12）：此前写死 "$B/dsh" + "$B/.dsh-*"，布局约定一改夹具就集体失配。
 cp -p "$RD_SH" "$B/dsh/Rdsh.sh"   # 自定位回退需要它与 doctor.sh 同处；--print-paths 也用它
+cp -a "$(dirname "$RD_SH")/modules" "$B/dsh/modules" 2>/dev/null || true
 eval "$(env -u RDSH_BASE -u RDSH_MANAGE_ROOT -u RDSH_DATA_ROOT -u RDSH_BACKUP_ROOT \
         -u RDSH_SHARED_HOME -u RDSH_RUN_DIR -u RDSH_DEBUG_ROOT -u RDSH_STATE_ROOT \
         -u DSH_LOG_DIR -u DSH_WEB_PORT -u RDSH_PLUGIN_ROOT \
         RDSH_CONFIG="$B/rdsh-config" RDSH_BASE="$B" bash "$B/dsh/Rdsh.sh" base --print-paths)"
 mkdir -p "$MANAGE_ROOT" "$DATA_ROOT" "$SHARED_ROOT" "$BACKUP_ROOT" "$LOG_DIR" "$STATE_ROOT"
 [ -f "$RD_SH" ] && cp -p "$RD_SH" "$MANAGE_ROOT/Rdsh.sh"
+[ -f "$RD_SH" ] && cp -a "$(dirname "$RD_SH")/modules" "$MANAGE_ROOT/modules" 2>/dev/null || true
 
 # 入口链维（B11）会看 $HOME 里的 rdsh 命令/桌面图标 —— 那是**真机状态**，
 # 本冒烟的"健康环境"必须自带一套隔离入口，否则在干净 HOME（CI/新机器）下会多出 warn。

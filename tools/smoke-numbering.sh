@@ -26,6 +26,8 @@ T="$(mktemp -d)"; B="$T/base"
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$B/dsh" "$B/.dsh" "$B/.dsh-backup" "$B/.dsh-suite/state" "$B/.dsh-suite/run/instances"
 cp -p "$SRC" "$B/dsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B/dsh/modules" || true
 # 夹具布局**从工具推导**（2026-10-12，同 smoke-state/doctor）：本工具即唯一真源，布局约定变了自己跟上
 [ -f "$B/dsh/Rdsh.sh" ] || cp -p "$(dirname "$(readlink -f "$SRC")")/Rdsh.sh" "$B/dsh/Rdsh.sh" 2>/dev/null || true
 eval "$(env -u RDSH_BASE -u RDSH_MANAGE_ROOT -u RDSH_DATA_ROOT -u RDSH_BACKUP_ROOT \

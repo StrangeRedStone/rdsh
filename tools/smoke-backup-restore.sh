@@ -38,6 +38,8 @@ trap 'rm -rf "$T"' EXIT
 #   ② 其余 MANAGE/DATA/BACKUP/SHARED/STATE 等根一律 eval `base --print-paths` 拿，不再手写。
 mkdir -p "$B/rdsh"
 cp -p "$SRC" "$B/rdsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B/rdsh/modules" || true
 eval "$(env -u RDSH_BASE -u RDSH_MANAGE_ROOT -u RDSH_DATA_ROOT -u RDSH_BACKUP_ROOT \
         -u RDSH_SHARED_HOME -u RDSH_RUN_DIR -u RDSH_DEBUG_ROOT -u RDSH_STATE_ROOT \
         -u DSH_LOG_DIR -u DSH_WEB_PORT -u RDSH_PLUGIN_ROOT \
@@ -46,6 +48,8 @@ eval "$(env -u RDSH_BASE -u RDSH_MANAGE_ROOT -u RDSH_DATA_ROOT -u RDSH_BACKUP_RO
 mkdir -p "$MANAGE_ROOT" "$DATA_ROOT" "$SHARED_ROOT" "$BACKUP_ROOT" "$LOG_DIR" "$STATE_ROOT" 2>/dev/null || true
 # 自愈：万一工具的默认检出根将来不叫 "rdsh"，按推导结果补一份，run() 才有脚本可跑
 [ -f "$MANAGE_ROOT/Rdsh.sh" ] || cp -p "$SRC" "$MANAGE_ROOT/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$MANAGE_ROOT/modules" || true
 printf '# 账本\n' > "$STATE_ROOT/versions.kv"; printf '# 流水\n' > "$STATE_ROOT/journal.log"
 
 run() { env -u RDSH_BASE -u RDSH_MANAGE_ROOT -u RDSH_DATA_ROOT -u RDSH_BACKUP_ROOT \

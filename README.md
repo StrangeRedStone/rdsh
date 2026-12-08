@@ -6,11 +6,15 @@
 >
 > **先看这一句**：rdsh 是给「**已经在用 dsh、想在一台机器上管理多个版本**」的人用的。如果你只是想跑一个 dsh，直接用 `pnpm dlx @deepseek-ai/dsh web` 就行，**不需要本工具**。
 
-## 本仓库的构成：主体与附属
+## 本仓库的构成：加载器 + 模组 + 附属
 
-**主体 = `Rdsh.sh`**（本文件主要讲它）：布局解析、实例生命周期、状态账本、版本管理、备份/回收、门面桥接。**只放这一个脚本就能用**。
+**加载器 = `Rdsh.sh`**：2.0 起只做三件事——定位自己、载入 `modules/00-runtime.sh`、把命令行交给运行时。**它不实现任何子命令**。
 
-**附属**：主脚本**没有实现**的能力统统在这里，主脚本只负责**转发命令**；每个附属可**单独阅读**，全部收在 [`docs/附属/`](docs/附属/)。
+**内置模组 = `modules/*.sh`**：功能全部在这里（`kind=shell`，文件头自带清单，由运行时载入）。命令 → 模组只认清单，不再维护第二份命令表。
+
+**外部模组 = `kind=exec`**：独立可执行文件，装在 `$BASE/.dsh-suite/modules/`，运行时只 `exec`、不 `source`；可从网络索引安装（`rdsh module install`，默认 dry-run、sha256 硬校验）。
+
+**附属**：主脚本**没有实现**的能力放在独立脚本里，模组通过 `!脚本` 转发；每个附属可**单独阅读**，全部收在 [`docs/附属/`](docs/附属/)。
 
 | 附属 | 一句话 | 谁在用 |
 |---|---|---|
@@ -21,8 +25,9 @@
 | [`patch-manager.sh`](docs/附属/patch-manager.sh.md) | 上游补丁集 apply/revert/list（**最贵的一层**） | 直接执行 |
 | [`rdsh-restart.sh`](docs/附属/rdsh-restart.sh.md) | 重启 + 飞轮续转（含跨进程兜底） | `rdsh restart` / `reboot` 插件 |
 | [`tools/publish.sh`](docs/附属/publish.sh.md) | 维护者：本机 → 发布仓库（白名单 + 隐私守卫） | 维护者手动 |
-| [`plugins.d/`](docs/外部能力.md) | 外部能力：自报家门即成命令 | `rdsh <能力名>` |
+| [`plugins.d/`](docs/外部能力.md) | 旧版外部能力（iface=1，仍兼容） | `rdsh <能力名>` |
 
+> **规范**：[`docs/模块化规范.md`](docs/模块化规范.md)（加载器 / 清单 / 索引 / 兼容性）。
 > 机器可读的**能力清单**：`rdsh bridge --spec --json`；人读的按脚本速查：[`docs/能力与命令总表.md`](docs/能力与命令总表.md)。
 > 架构与路线：[`docs/架构.md`](docs/架构.md) · [`docs/路线图.md`](docs/路线图.md)；排障：[`docs/故障手册.md`](docs/故障手册.md)。
 
@@ -46,6 +51,9 @@
 | `rdsh` / `rdsh run [版本\|序号\|路径]…` | 列表菜单 / 启动 1..N 个实例（默认**后台化** + 端口**递增**；`--dry-run` 预览，`--foreground` 占终端） |
 | `rdsh stop [目标\|端口]` | 停实例：默认停"**端口最大的那一个**"（后进先出）；`--all` 从大到小、`--port N` 点名、`--dry-run` 只打印、`--probe` 只验投递链路 |
 | `rdsh list` | 列版本（检出状态 / 数据目录） |
+| `rdsh module list\|index\|search\|sources\|install\|remove\|check` | **模组管理**：列内置/已装；网络索引（多源，`--refresh`）；安装外部模组（默认 dry-run，`--yes` 才落盘，sha256 硬校验，网络只允许 `exec`）；移除进回收站；校验哈希/接口/依赖 |
+| `rdsh compat [--json]` | **兼容性矩阵**：加载器/模组 iface、已装 DSH 版本与各模组声明的 `dsh=` 范围；退出码 0/1/2 |
+| `rdsh version` | 加载器版本、模块/外部能力 iface、模组目录 |
 | `rdsh status` | 运行实例（全部端口，含 `debug:<id>` 与"你所在的实例"）+ 数据总览 |
 | `rdsh debug new\|start\|stop\|ls\|add\|detach\|rm\|env` | **可丢弃沙箱**：`new` 建全新空 `DSH_HOME`（不播种、不链任何东西），`add/detach` 按调试目的加/摘作者资产与凭据，`rm` 先停实例再整体挪进回收目录（**永不 `rm`**）+ 还原命令 |
 | `rdsh exec <版本\|debug-id> -- <命令>` | 在指定环境里跑一次性命令（排障用） |

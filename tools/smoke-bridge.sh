@@ -31,6 +31,8 @@ T="$(mktemp -d)"; B="$T/base"
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$B/dsh" "$B/.dsh" "$B/.dsh-backup" "$B/.dsh-suite/state" "$B/.dsh-suite/run/instances"
 cp -p "$SRC" "$B/dsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B/dsh/modules" || true
 [ -f "$(dirname "$SRC")/doctor.sh" ] && cp -p "$(dirname "$SRC")/doctor.sh" "$B/dsh/doctor.sh"
 mkdir -p "$B/dsh/tools"; [ -f "$(dirname "$SRC")/tools/lib-roots.sh" ] && cp -p "$(dirname "$SRC")/tools/lib-roots.sh" "$B/dsh/tools/"
 # 一个假检出（让 list/du/state 有对象可看）

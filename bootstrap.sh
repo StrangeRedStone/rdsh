@@ -164,6 +164,8 @@ if [ -n "$FROM" ]; then
         mkdir -p "$DEST"
         for f in "$FROM"/*.sh; do [ -f "$f" ] && cp -p "$f" "$DEST/"; done
         [ -d "$FROM/tools" ] && { mkdir -p "$DEST/tools"; cp -p "$FROM"/tools/*.sh "$DEST/tools/" 2>/dev/null || true; }
+        [ -d "$FROM/modules" ] && { mkdir -p "$DEST/modules"; cp -p "$FROM"/modules/*.sh "$DEST/modules/" 2>/dev/null || true; }
+        [ -f "$FROM/index.json" ] && cp -p "$FROM/index.json" "$DEST/index.json" 2>/dev/null || true
       fi
       ;;
   esac

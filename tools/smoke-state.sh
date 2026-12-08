@@ -37,6 +37,8 @@ trap cleanup EXIT
 
 mkdir -p "$B/dsh"
 cp -p "$SRC" "$B/dsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B/dsh/modules" || true
 
 # 夹具布局**从工具推导**（2026-10-12）：此前这里写死 "$B/dsh" + "$B/.dsh-*"，于是布局约定一改
 # 夹具就集体失配（CI 红）。现在一律问工具 —— 本工具即唯一真源，消费方不必知道布局细节。

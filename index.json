@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "name": "rdsh-official",
+  "generated": "2026-12-08T12:36:31+08:00",
+  "note": "官方索引源。网络模组只允许 kind=exec；安装必须校验 sha256。",
+  "modules": [
+    {
+      "id": "x-rdsh-dvd",
+      "kind": "exec",
+      "version": "1.0.7",
+      "iface": 1,
+      "commands": [
+        "dvd"
+      ],
+      "summary": "通用 DVD±R/RW 数据刻录（容量分析/分盘/回读校验；含 rdsh 数据备份）",
+      "url": "https://raw.githubusercontent.com/StrangeRedStone/rdsh/main/plugins.d/rdsh-dvd.py",
+      "sha256": "6df4859660d43b41e3222282da67810c0367d4d8dc8df5e1b3428f3a97d6d544",
+      "size": 50980,
+      "rdsh": ">=1.0,<3",
+      "dsh": "",
+      "os": "linux",
+      "deps": [
+        "python3"
+      ],
+      "trust": "official"
+    },
+    {
+      "id": "x-rdsh-migrate",
+      "kind": "exec",
+      "version": "1.0.7",
+      "iface": 1,
+      "commands": [
+        "migrate"
+      ],
+      "summary": "版本迁移前门：选提供者+plan 闸门+真迁移写日志（零交互）",
+      "url": "https://raw.githubusercontent.com/StrangeRedStone/rdsh/main/plugins.d/rdsh-migrate.sh",
+      "sha256": "7460ddcf9b6d3404b55c0bffa0d740f437440ab67c935ea72a3e9d79fa624c1e",
+      "size": 11078,
+      "rdsh": ">=1.0,<3",
+      "dsh": "",
+      "os": "linux",
+      "deps": [
+        "bash",
+        "jq"
+      ],
+      "trust": "official"
+    },
+    {
+      "id": "x-session-archive",
+      "kind": "exec",
+      "version": "1.0.7",
+      "iface": 1,
+      "commands": [
+        "archive"
+      ],
+      "summary": "会话历史档案库：统一管理所有版本的会话，可自选复制并加入指定实例",
+      "url": "https://raw.githubusercontent.com/StrangeRedStone/rdsh/main/plugins.d/session-archive.sh",
+      "sha256": "5dbd9d10ba8fbe9a81f54a29ef6a93ca139abd9ea626c67ce8e34b121449e64d",
+      "size": 56687,
+      "rdsh": ">=1.0,<3",
+      "dsh": "",
+      "os": "linux",
+      "deps": [
+        "bash",
+        "jq"
+      ],
+      "trust": "official"
+    }
+  ]
+}

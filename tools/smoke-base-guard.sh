@@ -36,6 +36,8 @@ CK="$OLD/rdsh/deepseek-harness-dsh-9.9.7-rc.2"
 DH="$OLD/.dsh-suite/data/9.9.7-rc.2"
 mkdir -p "$CK" "$DH" "$OLD/.dsh-suite/state" "$OLD/.dsh-suite/backup"
 cp -p "$SRC" "$OLD/rdsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$OLD/rdsh/modules" || true
 [ -f "$DIR/doctor.sh" ] && cp -p "$DIR/doctor.sh" "$OLD/rdsh/doctor.sh"
 mkdir -p "$OLD/rdsh/tools"; cp -p "$DIR/tools/lib-roots.sh" "$OLD/rdsh/tools/"
 [ -f "$DIR/scan-secrets.sh" ] && cp -p "$DIR/scan-secrets.sh" "$OLD/rdsh/scan-secrets.sh"

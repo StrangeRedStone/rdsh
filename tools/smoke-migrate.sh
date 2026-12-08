@@ -37,6 +37,9 @@ trap cleanup EXIT
 mkdir -p "$B/rdsh/plugins.d" "$B/.dsh-suite/state" "$B/.dsh-suite/data" \
          "$B/.dsh-suite/shared/skills" "$B/.dsh-suite/shared/.agent-presets"
 cp -p "$SRC" "$B/rdsh/Rdsh.sh"
+cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B/rdsh/modules" 2>/dev/null || true
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B/rdsh/modules" || true
 cp -p "$HERE/../migrate.sh" "$B/rdsh/migrate.sh"
 mkdir -p "$B/rdsh/tools"; cp -p "$HERE/../tools/lib-roots.sh" "$B/rdsh/tools/"
 cp -p "$FRONT" "$B/rdsh/plugins.d/rdsh-migrate.sh"

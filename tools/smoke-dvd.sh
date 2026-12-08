@@ -39,6 +39,7 @@ B="$T/base"; M="$T/manage"; FB="$T/bin"
 mkdir -p "$B" "$M/plugins.d" "$FB" "$T/work" "$T/src/a" "$T/src/b"
 
 cp -p "$RDSH_SH" "$M/Rdsh.sh"
+cp -a "$(dirname "$RDSH_SH")/modules" "$M/modules" 2>/dev/null || true
 cp -p "$PLUGIN" "$M/plugins.d/rdsh-dvd.py"
 chmod 755 "$M/plugins.d/rdsh-dvd.py"
 # rdsh selfcheck 需要至少一个「检出」对象；造一个假检出（不碰真实检出）

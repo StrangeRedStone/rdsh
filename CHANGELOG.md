@@ -2,6 +2,42 @@
 
 本文件记录 rdsh 的显著变更。日期为实测/提交日期。
 
+## 2.0.0 — 2026-12-08
+
+> 主题：**模块化**。主脚本只作加载器；功能全部拆成模组；新增网络模组索引与兼容性矩阵。
+
+### 变更
+
+- `Rdsh.sh` 从 6147 行单体缩为加载器（bootstrap → `modules/00-runtime.sh` → `rdsh_boot`）；
+  根解析、日志、清单、派发、版本比较都在运行时模组里。
+- 新增 `modules/*.sh` 共 28 个内置模组（`kind=shell`，iface 2），文件头带清单：
+  `id/kind/version/iface/summary/command/rdsh/dsh`。命令 → 模组只认清单，不再有 `RD_CMDS` 第二份表。
+- 新增 **外部模组**（`kind=exec`）：装在 `$BASE/.dsh-suite/modules/<id>/<ver>/`，
+  `current` 符号链接 + `module.json`；运行时只 `exec`、不 `source`。
+- 新增 `rdsh module list|index|search|sources|install|remove|check`：
+  - 索引源：`RDSH_MODULE_INDEXES` / `~/.config/rdsh/module-sources` / 官方默认源；
+  - 安装默认 dry-run，`--yes` 才落盘；`sha256` 与 `size` 双校验；网络只允许 `exec`；
+  - 移除整体进回收站；`check` 校验哈希/接口/依赖（`--deep` 才执行 `--manifest`）。
+- 新增 `rdsh compat [--json]`：模组 iface、rdsh 要求、已装 DSH 版本范围矩阵；退出码 0/1/2。
+- 新增 `rdsh version`；`rdsh help` 改为从清单生成（含契约多词子命令与常用子命令）。
+- 新增官方 `index.json`（schema=1），先收录 `x-rdsh-dvd` / `x-rdsh-migrate` / `x-session-archive`。
+- `rdsh selfupdate` 的本体清单纳入 `modules/*.sh` 与 `index.json`；`bootstrap.sh` 同样随本体复制。
+- `migrate.sh` 的 `AUTHOR_ASSETS` 读取兼容 1.x（Rdsh.sh）与 2.x（modules/）。
+- 旧 `plugins.d/` 能力（iface=1）保持兼容；`rdsh selfcheck` 同时校验清单/处理器/转发目标/契约/旧插件接口。
+
+### 决策
+
+- **网络模组只允许 `exec`**：远程 shell 不 `source` 进主进程；要支持 shell 网络模组，先有签名/沙箱。
+- **内置模组全量载入**：换"模组间可自由调用、行为与 1.x 一致"；代价是函数全局共享与启动解析开销。
+- **安装/删除默认计划**：写盘默认 dry-run；删除一律进回收站。
+
+### 验证
+
+- `tools/smoke-module.sh` 13/13（加载器/帮助/自检/索引/安装/派发/哈希不符/网络 shell 拒绝/缺 modules/iface 不符）；
+- 全量冒烟：backup-restore 42、base-guard 14、bootstrap 54、bridge 20、cd 18、docs 9、doctor 16、
+  du 33、dvd 22、entry 21、migrate 16、numbering 27、plugin、port-owner、rename 43、retire 39、
+  roots 16、scan、settings 29、state 47、uninstall 18、wake —— 全部 0 失败（2026-12-08 本机）。
+
 ## 1.0.7 — 2026-11-05
 
 > 主题：**附属能力入库**（`plugins.d/` 进主仓库，不再另开 rdsh-plugins 仓）。

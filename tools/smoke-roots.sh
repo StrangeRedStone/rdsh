@@ -48,6 +48,8 @@ probe() {  # <工作目录> <KEY…> -- <env…>
 
 echo '--- 1) 配置文件 BASE → 派生正确 ---'
 B1="$T/base1"; mkdir -p "$B1/rdsh"; cp -p "$SRC" "$B1/rdsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B1/rdsh/modules" || true
 mkdir -p "$B1/tools"; cp -p "$LIB" "$B1/tools/lib-roots.sh"
 printf 'BASE=%s\n' "$B1" > "$T/cfg1"
 out="$(probe "$T" BASE MANAGE_ROOT DATA_ROOT BACKUP_ROOT STATE_ROOT PLUGIN_ROOT -- RDSH_CONFIG="$T/cfg1" HOME="$T/home")"
@@ -60,18 +62,24 @@ eq "$(printf '%s\n' "$out" | sed -n 6p)" "$B1/.dsh-suite/plugins" 'PLUGIN_ROOT �
 
 echo '--- 2) 环境 RDSH_BASE 覆盖配置文件 ---'
 B2="$T/base2"; mkdir -p "$B2/rdsh"; cp -p "$SRC" "$B2/rdsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B2/rdsh/modules" || true
 out="$(probe "$T" BASE MANAGE_ROOT -- RDSH_CONFIG="$T/cfg1" RDSH_BASE="$B2" HOME="$T/home")"
 eq "$(printf '%s\n' "$out" | sed -n 1p)" "$B2" 'BASE 被环境覆盖'
 eq "$(printf '%s\n' "$out" | sed -n 2p)" "$B2/rdsh" 'MANAGE_ROOT 跟着覆盖'
 
 echo '--- 3) 经典布局回退：$BASE/dsh ---'
 B3="$T/base3"; mkdir -p "$B3/dsh"; cp -p "$SRC" "$B3/dsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B3/dsh/modules" || true
 printf 'BASE=%s\n' "$B3" > "$T/cfg3"
 out="$(probe "$T" MANAGE_ROOT -- RDSH_CONFIG="$T/cfg3" HOME="$T/home")"
 eq "$out" "$B3/dsh" '无 rdsh/ 时回退经典 dsh/'
 
 echo '--- 4) 可移植回退：脚本自身目录 ---'
 B4="$T/base4"; mkdir -p "$B4/self/tools"; cp -p "$SRC" "$B4/self/Rdsh.sh"; cp -p "$LIB" "$B4/self/tools/lib-roots.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B4/self/modules" || true
 cat > "$B4/self/probe.sh" <<'P'
 #!/usr/bin/env bash
 set -euo pipefail

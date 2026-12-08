@@ -22,6 +22,8 @@ SRC="${1:-$(dirname "$(readlink -f "$0")")/../Rdsh.sh}"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 B="$T/base"; mkdir -p "$B/rdsh" "$B/.dsh-suite/state"
 cp -p "$SRC" "$B/rdsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B/rdsh/modules" || true
 printf 'BASE=%s\n' "$B" > "$T/rdsh-config"
 
 run() { env -u RDSH_BASE -u RDSH_MANAGE_ROOT -u RDSH_DATA_ROOT -u RDSH_BACKUP_ROOT \

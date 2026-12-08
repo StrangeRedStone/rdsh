@@ -35,6 +35,8 @@ CK="$B/rdsh/deepseek-harness-dsh-9.9.7-rc.2"
 DH="$B/.dsh-suite/data/9.9.7-rc.2"
 mkdir -p "$CK/node_modules/dep" "$DH" "$B/.dsh-suite/state"
 cp -p "$SRC" "$B/rdsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B/rdsh/modules" || true
 [ -f "$DIR/plugin-sync.sh" ] && cp -p "$DIR/plugin-sync.sh" "$B/rdsh/plugin-sync.sh"
 mkdir -p "$B/rdsh/tools"; [ -f "$DIR/tools/lib-roots.sh" ] && cp -p "$DIR/tools/lib-roots.sh" "$B/rdsh/tools/"
 printf '{"name":"deepseek-harness","version":"9.9.7-rc.2"}\n' > "$CK/package.json"

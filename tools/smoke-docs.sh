@@ -28,6 +28,8 @@ RENDER="$(dirname "$(readlink -f "$0")")/render-docs.sh"
 T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 R="$T/repo"; mkdir -p "$R/tools" "$R/docs"
 cp -p "$SRC" "$R/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$R/modules" || true
 cp -p "$RENDER" "$R/tools/render-docs.sh"
 printf '# README\n\n<!-- PATHS:BEGIN -->\n<!-- PATHS:END -->\n' > "$R/README.md"
 printf '# 架构\n\n<!-- PATHS:BEGIN -->\n<!-- PATHS:END -->\n' > "$R/docs/架构.md"

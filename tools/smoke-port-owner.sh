@@ -23,7 +23,7 @@ case "${1:-}" in
 esac
 SRC="${1:-$(dirname "$(readlink -f "$0")")/../Rdsh.sh}"
 [ -f "$SRC" ] || { echo "找不到 Rdsh.sh: $SRC" >&2; exit 2; }
-grep -q 'port_instance_identity' "$SRC" 2>/dev/null || {
+grep -rq 'port_instance_identity' "$SRC" "$(dirname "$(readlink -f "$SRC")")/modules" 2>/dev/null || {
   echo "被测脚本没有 port_instance_identity（旧版本？先 publish --stage）：$SRC" >&2; exit 2; }
 
 FIXTURE="$(dirname "$(readlink -f "$0")")/fixtures/fake-dsh-web.c"
@@ -44,6 +44,8 @@ trap cleanup EXIT
 # 夹具布局从工具推导（同其它冒烟）：本工具即唯一真源
 mkdir -p "$B/rdsh"
 cp -p "$SRC" "$B/rdsh/Rdsh.sh"
+  # rdsh 2.x: 模组随脚本一起复制（加载器 + modules/ 才是一份完整安装）
+  [ -d "$(dirname "$(readlink -f "$SRC")")/modules" ] && cp -a "$(dirname "$(readlink -f "$SRC")")/modules" "$B/rdsh/modules" || true
 eval "$(env -u RDSH_BASE -u RDSH_MANAGE_ROOT -u RDSH_DATA_ROOT -u RDSH_BACKUP_ROOT \
         -u RDSH_SHARED_HOME -u RDSH_RUN_DIR -u RDSH_DEBUG_ROOT -u RDSH_STATE_ROOT \
         -u DSH_LOG_DIR -u DSH_WEB_PORT -u RDSH_PLUGIN_ROOT \

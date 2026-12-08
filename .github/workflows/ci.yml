@@ -14,7 +14,7 @@ jobs:
       - name: bash -n（全部脚本）
         run: |
           set -e
-          for f in *.sh tools/*.sh; do
+          for f in *.sh modules/*.sh tools/*.sh; do
             bash -n "$f"
             echo "ok  $f"
           done
@@ -43,10 +43,15 @@ jobs:
           echo "ok  可移植性回退生效"
 
 
-      - name: 命令表自检（help / 命令表 / 契约 三份清单一致 + 处理器存在）
+      - name: 清单/派发/契约自检（help 由清单生成）
         run: |
           set -e
           bash ./Rdsh.sh selfcheck
+
+      - name: 功能冒烟（模块化：加载器 / 清单 / 索引 / 安装 / 兼容）
+        run: |
+          set -e
+          bash tools/smoke-module.sh ./Rdsh.sh
       - name: 功能冒烟（隔离 BASE：state 状态账本）
         run: |
           set -e
