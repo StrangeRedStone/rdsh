@@ -11,6 +11,23 @@
 # rdsh-module: command=fetch|download|dl:cmd_fetch
 # rdsh-module: end
 
+usage_fetch() {
+  cat <<'USAGE'
+rdsh fetch —— 列举 / 拉取 dsh 版本
+
+用法:
+  rdsh fetch --list [--limit N|--all] [--rc|--alpha|--stable|--all-channels] [--refresh]
+      列举远端版本。默认显示最近 20 个；默认渠道 alpha+rc。
+      --limit N        显示 N 个（默认 20）
+      --all            显示全部匹配
+      --rc / --alpha / --stable / --all-channels
+                       只显示所选渠道（可组合；默认 alpha+rc）
+      --refresh        忽略 10 分钟缓存，重新查远端
+  rdsh fetch <版本> [--tarball|--git] [--full] [--install] [--dry-run] [--dir 名字]
+      拉取指定版本（默认 git clone --depth 1；--tarball 走归档）。
+USAGE
+}
+
 remote_tags_git() {  # git 协议列举（备选；某些网络对 git over HTTPS 不友好）
   command -v git >/dev/null || return 1
   timeout "${RDSH_FETCH_TIMEOUT:-60}" git ls-remote --tags --refs "$REMOTE_URL" 2>/tmp/rdsh-ls-remote.err \
@@ -49,37 +66,76 @@ all_remote_tags() {  # 带 10 分钟磁盘缓存的远端 tag；--refresh 强制
   cat "$cache"
 }
 cmd_fetch() {
-  local list=0 tarball=0 gitmode=1 full=0 do_install=0 dry=0 dirname="" ver="" a prev=""
-  for a in "$@"; do
+  local list=0 tarball=0 gitmode=1 full=0 do_install=0 dry=0 dirname="" ver=""
+  local limit show_all=0 ch_alpha=0 ch_rc=0 ch_stable=0 ch_set=0 a
+  limit="$(rdsh_list_default_limit)"
+  while [ $# -gt 0 ]; do
+    a="$1"
     case "$a" in
-      --list|-l) list=1 ;;
-      --tarball) tarball=1; gitmode=0 ;;
-      --git) gitmode=1; tarball=0 ;;
-      --full) full=1 ;;
-      --install) do_install=1 ;;
-      --dry-run) dry=1 ;;
-      --refresh) REFRESH=1 ;;
-      --dir) : ;;                                    # 取值看下面的 prev
+      --list|-l) list=1; shift ;;
+      --tarball) tarball=1; gitmode=0; shift ;;
+      --git) gitmode=1; tarball=0; shift ;;
+      --full) full=1; shift ;;
+      --install) do_install=1; shift ;;
+      --dry-run) dry=1; shift ;;
+      --refresh) REFRESH=1; shift ;;
+      --limit|-n)
+        [ $# -ge 2 ] || die '--limit 需要数字'
+        limit="$2"; shift 2 ;;
+      --limit=*) limit="${a#*=}"; shift ;;
+      --all) show_all=1; shift ;;
+      --rc) ch_rc=1; ch_set=1; shift ;;
+      --alpha) ch_alpha=1; ch_set=1; shift ;;
+      --stable) ch_stable=1; ch_set=1; shift ;;
+      --all-channels) ch_alpha=1; ch_rc=1; ch_stable=1; ch_set=1; shift ;;
+      --dir)
+        [ $# -ge 2 ] || die '--dir 需要名字'
+        dirname="$2"; shift 2 ;;
+      --dir=*) dirname="${a#*=}"; shift ;;
+      -h|--help) usage_fetch; return 0 ;;
       -*) die "未知选项：$a（用 rdsh help 看用法）" ;;
-      *) if [ "$prev" = "--dir" ]; then dirname="$a"; else ver="$a"; fi ;;
+      *) ver="$a"; shift ;;
     esac
-    prev="$a"
   done
+  rdsh_list_check_limit "$limit"
+  # 默认渠道：alpha + rc（用户 2026-12-08 定）；显式给渠道旗标后只显示所选的。
+  [ "$ch_set" = "1" ] || { ch_alpha=1; ch_rc=1; ch_stable=0; }
+  local chlabel=""
+  [ "$ch_alpha" = "1" ] && chlabel="$chlabel alpha"
+  [ "$ch_rc" = "1" ] && chlabel="$chlabel rc"
+  [ "$ch_stable" = "1" ] && chlabel="$chlabel stable"
 
   if [ "$list" = "1" ]; then
-    log "远端版本（$REMOTE_URL ｜ tag 前缀 $TAG_PREFIX ｜ ✅ = 本机已有）："
+    log "远端版本（$REMOTE_URL ｜ tag 前缀 $TAG_PREFIX ｜ ✅ = 本机已有 ｜ 渠道：${chlabel# }）："
     # 本机已有版本：按**目录里的 package.json 版本号**判定，不依赖目录命名（历史上带/不带 v 两种都有）
     local localvers="" d v mark
     for d in "$MANAGE_ROOT"/*/; do
       [ -d "$d" ] || continue
       localvers="$localvers $(read_version "${d%/}")"
     done
-    all_remote_tags | tac | while read -r v; do
+    local tags filtered total shown n_shown
+    tags="$(all_remote_tags | sort -Vr)"
+    filtered="$(printf '%s\n' "$tags" | awk -v a="$ch_alpha" -v r="$ch_rc" -v s="$ch_stable" '
+      NF == 0 { next }
+      /-alpha\./ { if (a) print; next }
+      /-rc\./    { if (r) print; next }
+                 { if (s) print }')"
+    total="$(printf '%s\n' "$filtered" | grep -c . || true)"
+    if [ "$show_all" = "1" ]; then
+      shown="$filtered"
+    else
+      shown="$(printf '%s\n' "$filtered" | head -n "$limit")"
+    fi
+    n_shown="$(printf '%s\n' "$shown" | grep -c . || true)"
+    while IFS= read -r v; do
       [ -n "$v" ] || continue
-      case " $localvers " in *" $v "*) mark='✅' ;; *) mark='  ' ;; esac
+      mark='  '
+      case " $localvers " in *" $v "*) mark='✅' ;; esac
       printf '  %s %s\n' "$mark" "$v"
-    done
+    done <<< "$shown"
     [ -s /tmp/rdsh-ls-remote.err ] && warn "git stderr：$(head -2 /tmp/rdsh-ls-remote.err)"
+    rdsh_list_footer "$n_shown" "$total" '版本'
+    printf '  渠道过滤：--alpha / --rc / --stable / --all-channels（默认 alpha+rc）\n'
     return 0
   fi
 

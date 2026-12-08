@@ -2,6 +2,20 @@
 
 本文件记录 rdsh 的显著变更。日期为实测/提交日期。
 
+## 2.1.0 — 2026-12-08
+
+> 主题：**可下载清单的显示规则**（fetch / module index / module search）。
+
+### 变更
+
+- `rdsh fetch --list` 默认只显示**最近 20 个**版本；`--limit N` / `--all` 查看更多。
+- 渠道过滤：默认 **alpha + rc**；`--rc` / `--alpha` / `--stable` 单选，
+  `--all-channels` 含稳定版；`--limit=7` 与 `--limit 7` 两种写法都接受。
+- `rdsh module index` 与 `rdsh module search` 同样默认最近 20 条，支持 `--limit N` / `--all`；
+  `--json` 仍返回完整索引（不受显示窗口影响）。
+- 版本号 2.0.0 → 2.1.0；`rdsh fetch --help` 补齐。
+- 新增 `tools/smoke-fetch.sh` 12 项；`tools/smoke-module.sh` 增加到 15 项（含索引窗口）。
+
 ## 2.0.0 — 2026-12-08
 
 > 主题：**模块化**。主脚本只作加载器；功能全部拆成模组；新增网络模组索引与兼容性矩阵。

@@ -34,7 +34,7 @@ run() { env -u RDSH_MODULE_DIR -u RDSH_MODULE_LOCAL -u RDSH_MODULE_INDEXES \
 
 echo '--- 1) 加载器 / 版本 / 帮助 / 自检 ---'
 out="$(run version 2>&1)"; rc=$?
-[ "$rc" = 0 ] && has "$out" '2.0.0' 'rdsh version 报 2.0.0'
+[ "$rc" = 0 ] && has "$out" '2.1.0' 'rdsh version 报 2.1.0'
 out="$(run help 2>&1)"; rc=$?
 [ "$rc" = 0 ] && has "$out" 'rdsh module' 'help 列出 module 命令'
 run selfcheck >/dev/null 2>&1 && ok 'selfcheck 通过' || bad 'selfcheck 失败'
@@ -57,14 +57,20 @@ SIZE="$(stat -c %s "$EXT")"
 python3 - "$EXT" "$SHA" "$SIZE" "$B/index.json" <<'PY'
 import json,sys,os,datetime
 ext,sha,size,out=sys.argv[1:]
-d={"schema":1,"name":"smoke","generated":datetime.datetime.now().isoformat(),
-   "modules":[{"id":"x-hello","kind":"exec","version":"1.0.0","iface":1,"commands":["hello"],
+base={"id":"x-hello","kind":"exec","version":"1.0.0","iface":1,"commands":["hello"],
      "summary":"测试用外部模组","url":"file://"+ext,"sha256":sha,"size":int(size),
-     "rdsh":">=2.0.0,<3","dsh":"","os":"linux","deps":["bash"],"trust":"local"}]}
+     "rdsh":">=2.0.0,<3","dsh":"","os":"linux","deps":["bash"],"trust":"local"}
+extra=[dict(base, id="x-extra-a", commands=["extra-a"], summary="窗口测试 A"),
+       dict(base, id="x-extra-b", commands=["extra-b"], summary="窗口测试 B")]
+d={"schema":1,"name":"smoke","generated":datetime.datetime.now().isoformat(),"modules":[base]+extra}
 open(out,'w').write(json.dumps(d,ensure_ascii=False))
 PY
 out="$(run module index 2>&1)"; rc=$?
 [ "$rc" = 0 ] && has "$out" 'x-hello' 'module index 读到本地索引'
+out="$(run module index --limit 1 2>&1)"
+case "$out" in *'显示 1 / 3 个模组'*) ok 'module index --limit 1（1/3）' ;; *) bad 'module index --limit 1 窗口不对' ;; esac
+out="$(run module index --all 2>&1)"
+case "$out" in *'显示 3 / 3 个模组'*) ok 'module index --all（3/3）' ;; *) bad 'module index --all 窗口不对' ;; esac
 
 run module install x-hello >/dev/null 2>&1
 [ ! -e "$B/.dsh-suite/modules/x-hello" ] && ok '默认 dry-run 不落盘' || bad 'dry-run 竟然落盘'

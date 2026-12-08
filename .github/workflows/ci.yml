@@ -52,6 +52,11 @@ jobs:
         run: |
           set -e
           bash tools/smoke-module.sh ./Rdsh.sh
+
+      - name: 功能冒烟（可下载清单：最近 20 / 渠道过滤 / --all）
+        run: |
+          set -e
+          bash tools/smoke-fetch.sh ./Rdsh.sh
       - name: 功能冒烟（隔离 BASE：state 状态账本）
         run: |
           set -e

@@ -229,7 +229,7 @@ read_version() {  # 检出根 -> 版本号（package.json 优先，否则用目�
 #   * 外部模组（exec）装在 $RDSH_MODULE_LOCAL/<id>/<ver>/，清单是 module.json；
 #     不 source、只 exec —— 网络来的代码绝不进主进程。
 # =============================================================================
-RDSH_VERSION="2.0.0"
+RDSH_VERSION="2.1.0"
 RDSH_MODULE_IFACE=2
 RDSH_EXEC_IFACE=1
 RDSH_MODULE_DIR="${RDSH_MODULE_DIR:-${RDSH_SELF_DIR:-$MANAGE_ROOT}/modules}"
@@ -278,6 +278,21 @@ version_in_range() {  # <版本> <范围> → 0/1
     esac
   done
   return 0
+}
+
+# ---- 可下载清单的统一展示窗口（2026-12-08 用户定） ----
+# fetch 的版本列、module 的索引/搜索共用：默认最近 20 条，--limit N / --all 可放宽。
+rdsh_list_default_limit() { printf '%s' "${RDSH_LIST_LIMIT:-20}"; }
+rdsh_list_check_limit() {
+  case "$1" in ''|*[!0-9]*) die "条数必须是正整数：$1" ;; esac
+  [ "$1" -ge 1 ] || die "条数必须 >= 1：$1"
+}
+rdsh_list_footer() {  # <显示条数> <匹配总数> <名词>
+  local shown="$1" total="$2" noun="${3:-项}"
+  if [ "$total" -eq 0 ]; then printf '  没有匹配的%s。\n' "$noun"; return 0; fi
+  printf '  显示 %s / %s 个%s' "$shown" "$total" "$noun"
+  [ "$shown" -lt "$total" ] && printf '（--limit N 或 --all 查看更多）'
+  printf '\n'
 }
 
 # ---- 清单读取 ----

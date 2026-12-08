@@ -141,29 +141,75 @@ cmd_module_list() {
 }
 
 cmd_module_index() {
-  local refresh=0 json=0 a
-  for a in "$@"; do case "$a" in --refresh|-f) refresh=1 ;; --json) json=1 ;; *) die "未知参数：$a" ;; esac; done
+  local refresh=0 json=0 show_all=0 limit a
+  limit="$(rdsh_list_default_limit)"
+  while [ $# -gt 0 ]; do
+    a="$1"
+    case "$a" in
+      --refresh|-f) refresh=1; shift ;;
+      --json) json=1; shift ;;
+      --all) show_all=1; shift ;;
+      --limit|-n)
+        [ $# -ge 2 ] || die '--limit 需要数字'
+        limit="$2"; shift 2 ;;
+      --limit=*) limit="${a#*=}"; shift ;;
+      *) die "未知参数：$a" ;;
+    esac
+  done
+  rdsh_list_check_limit "$limit"
   local merged; merged="$(module_index_merged_dev "$refresh")" || exit $?
   if [ "$json" = "1" ]; then cat "$merged"; return 0; fi
+  local rows total shown n_shown
+  rows="$(module_index_tsv "$merged")"
+  total="$(printf '%s\n' "$rows" | grep -c . || true)"
+  if [ "$show_all" = "1" ]; then
+    shown="$rows"
+  else
+    shown="$(printf '%s\n' "$rows" | head -n "$limit")"
+  fi
+  n_shown="$(printf '%s\n' "$shown" | grep -c . || true)"
   printf '可用外部模组（索引缓存：%s）：\n' "$merged"
   printf '  %-18s %-10s %-8s %-6s %-28s %s\n' 'ID' '版本' 'kind' 'iface' 'rdsh 兼容' '简介'
-  module_index_tsv "$merged" | while IFS=$'\t' read -r id ver kind iface rdshreq _dsh summary _src; do
+  printf '%s\n' "$shown" | while IFS=$'\t' read -r id ver kind iface rdshreq _dsh summary _src; do
+    [ -n "$id" ] || continue
     printf '  %-18s %-10s %-8s %-6s %-28s %s\n' "$id" "$ver" "$kind" "$iface" "${rdshreq:--}" "$summary"
   done
+  rdsh_list_footer "$n_shown" "$total" '模组'
   printf '\n安装：rdsh module install <id>[@版本]（默认 dry-run，--yes 才落盘）\n'
 }
 
 cmd_module_search() {
-  local kw="${1:-}" merged
-  [ -n "$kw" ] || die '用法: rdsh module search <关键词>'
+  local kw="" limit show_all=0 a merged rows total shown n_shown
+  limit="$(rdsh_list_default_limit)"
+  while [ $# -gt 0 ]; do
+    a="$1"
+    case "$a" in
+      --limit|-n)
+        [ $# -ge 2 ] || die '--limit 需要数字'
+        limit="$2"; shift 2 ;;
+      --limit=*) limit="${a#*=}"; shift ;;
+      --all) show_all=1; shift ;;
+      -*) die "未知参数：$a" ;;
+      *) kw="$a"; shift ;;
+    esac
+  done
+  rdsh_list_check_limit "$limit"
+  [ -n "$kw" ] || die '用法: rdsh module search <关键词> [--limit N|--all]'
   merged="$(module_index_merged_dev 0)" || exit $?
-  jq -r --arg k "$kw" '
+  rows="$(jq -r --arg k "$kw" '
     ($k | ascii_downcase) as $kk
     | .modules[]
     | select((.id + " " + (.summary // "") + " " + ((.commands // []) | join(" ")))
         | ascii_downcase | contains($kk))
-    | [.id, .version, (.kind // "exec"), (.summary // "")] | @tsv' "$merged" |
-    while IFS=$'\t' read -r id ver kind summary; do printf '%-18s %-10s %-6s %s\n' "$id" "$ver" "$kind" "$summary"; done
+    | [.id, .version, (.kind // "exec"), (.summary // "")] | @tsv' "$merged")"
+  total="$(printf '%s\n' "$rows" | grep -c . || true)"
+  if [ "$show_all" = "1" ]; then shown="$rows"; else shown="$(printf '%s\n' "$rows" | head -n "$limit")"; fi
+  n_shown="$(printf '%s\n' "$shown" | grep -c . || true)"
+  printf '%s\n' "$shown" | while IFS=$'\t' read -r id ver kind summary; do
+    [ -n "$id" ] || continue
+    printf '%-18s %-10s %-6s %s\n' "$id" "$ver" "$kind" "$summary"
+  done
+  rdsh_list_footer "$n_shown" "$total" '模组'
 }
 
 cmd_module_sources() {
@@ -301,8 +347,10 @@ rdsh module —— 模组管理（规范 v2）
 
 用法:
   rdsh module list                       列内置/已安装外部模组与索引源
-  rdsh module index [--refresh] [--json] 列网络索引里的可安装外部模组
-  rdsh module search <关键词>            搜索引
+  rdsh module index [--refresh] [--json] [--limit N|--all]
+                                         列网络索引里的可安装外部模组（默认最近 20 个）
+  rdsh module search <关键词> [--limit N|--all]
+                                         搜索引（默认最近 20 个）
   rdsh module sources                    列索引源（多源按顺序合并）
   rdsh module install <id>[@版本] [--dry-run] [--yes] [--force]
                                          安装外部模组；默认 dry-run，--yes 才落盘
