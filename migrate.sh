@@ -366,7 +366,7 @@ if has_item assets; then
     # 2.x：AUTHOR_ASSETS 在 modules/ 里；1.x 仍在 Rdsh.sh。两处都找，避免迁移器跟着布局漂。
     if eval "$(grep -h -m1 '^AUTHOR_ASSETS=' "$MANAGE_ROOT/Rdsh.sh" "$MANAGE_ROOT"/modules/*.sh 2>/dev/null)" 2>/dev/null && [ "${#AUTHOR_ASSETS[@]}" -gt 0 ]; then
       ASSETS=("${AUTHOR_ASSETS[@]}")
-      printf '  （资产清单取自 Rdsh.sh：%s）\n' "${ASSETS[*]}"
+      printf '  （资产清单取自 Rdsh.sh / modules：%s）\n' "${ASSETS[*]}"
     fi
   fi
   mkdir -p "$SHARED_ROOT"
