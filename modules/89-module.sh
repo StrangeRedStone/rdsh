@@ -153,7 +153,7 @@ cmd_module_index() {
     a="$1"
     case "$a" in
       --refresh|-f) refresh=1; shift ;;
-      --json) json=1; shift ;;
+      --json|-j) json=1; shift ;;
       --all|-a) show_all=1; shift ;;
       --limit|-n)
         [ $# -ge 2 ] || die '--limit 需要数字'

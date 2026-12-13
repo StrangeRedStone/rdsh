@@ -2,6 +2,22 @@
 
 本文件记录 rdsh 的显著变更。日期为实测/提交日期。
 
+## 2.3.0 — 2026-12-13
+
+> 主题：**命令体验**（用户《rdsh命令体验改进》回执）。
+
+### 变更
+
+- `rdsh cd <目标>` 默认**进入目标目录的子 shell**（等价于 `cd` 到那里；`exit` 返回）；
+  脚本/`$(...)` 用 `--print` 只打印绝对路径；`--manage` 同样默认进入，`--print` 打印部署目录。
+- `current` 固定为 `rdsh list` 的**序号 1**；未指定目标时默认 current：
+  `start/stop/data/install/uninstall/exec/logs/cd --print` 等。
+- `stop` 未指定目标时停 current 的实例（没有 current 实例才退回端口最大）。
+- `rdsh help` 改为“主命令 + 别名 + 一句话说明 + 一行用法”；`rdsh help ls` 会解析到 `list`，
+  `rdsh help help` 不再显示空命令；模组页也带命令说明。
+- `fetch` 增加短参数 `-t/-g/-F/-i/-D/-R/-d`，支持组合短旗标（`-ar`、`-Ar`）与 `-n5`。
+- 版本 2.2.1 → 2.3.0；冒烟 `smoke-cd` 19/19，全量 24 份通过。
+
 ## 2.2.1 — 2026-12-08
 
 > 主题：**索引缓存改为“有缓存即用”**（人工测试时 `rdsh search` 断网卡 70s）。

@@ -182,7 +182,7 @@ plugin_env() {  # <能力 id> —— 把**已解析**的环境显式交给外部
   export RDSH_PATCHES_ROOT="$PATCHES_ROOT"
   export RDSH_PLUGIN_ROOT="$PLUGIN_ROOT"
   export RDSH_LOG_DIR="$LOG_DIR"
-  export RDSH_VERSION="${RDSH_VERSION:-2.0.0}"
+  export RDSH_VERSION="${RDSH_VERSION:-2.3.0}"
   export RDSH_MODULE_IFACE="${RDSH_MODULE_IFACE:-2}"
   export RDSH_EXEC_IFACE="${RDSH_EXEC_IFACE:-1}"
   export RDSH_MODULE_DIR="${RDSH_MODULE_DIR:-$MANAGE_ROOT/modules}"
@@ -229,7 +229,7 @@ read_version() {  # 检出根 -> 版本号（package.json 优先，否则用目�
 #   * 外部模组（exec）装在 $RDSH_MODULE_LOCAL/<id>/<ver>/，清单是 module.json；
 #     不 source、只 exec —— 网络来的代码绝不进主进程。
 # =============================================================================
-RDSH_VERSION="2.2.1"
+RDSH_VERSION="2.3.0"
 RDSH_MODULE_IFACE=2
 RDSH_EXEC_IFACE=1
 RDSH_MODULE_DIR="${RDSH_MODULE_DIR:-${RDSH_SELF_DIR:-$MANAGE_ROOT}/modules}"
@@ -239,7 +239,7 @@ RDSH_MODULE_SOURCES_FILE="${RDSH_MODULE_SOURCES_FILE:-${XDG_CONFIG_HOME:-$HOME/.
 RDSH_MODULE_INDEX_DEFAULT="${RDSH_MODULE_INDEX_DEFAULT:-https://raw.githubusercontent.com/StrangeRedStone/rdsh/main/index.json}"
 
 declare -gA RD_MOD_FILE=() RD_MOD_KIND=() RD_MOD_VERSION=() RD_MOD_IFACE=() RD_MOD_SUMMARY=() RD_MOD_DSH=() RD_MOD_RDSH=()
-declare -gA RD_CMD_HANDLER=() RD_CMD_MODULE=()
+declare -gA RD_CMD_HANDLER=() RD_CMD_MODULE=() RD_CMD_GROUP=() RD_CMD_PRIMARY=()
 declare -ga RD_MOD_ORDER=()
 RD_MODULES_LOADED=0
 
@@ -307,7 +307,8 @@ module_manifest_field() {  # <文件> <键> → 首值
 }
 
 module_cmd_register() {  # <模组id> <名字|别名> <处理器>
-  local mid="$1" names="$2" handler="$3" n
+  local mid="$1" names="$2" handler="$3" n first
+  first="${names%%|*}"
   local IFS='|'
   for n in $names; do
     [ -n "$n" ] || continue
@@ -321,6 +322,8 @@ module_cmd_register() {  # <模组id> <名字|别名> <处理器>
     fi
     RD_CMD_HANDLER[$n]="$handler"
     RD_CMD_MODULE[$n]="$mid"
+    RD_CMD_GROUP[$n]="$names"
+    RD_CMD_PRIMARY[$n]="$first"
   done
 }
 
@@ -390,6 +393,8 @@ rdsh_module_register_exec() {  # <安装根>/<id>/<ver>/module.json
     fi
     RD_CMD_HANDLER[$cmd]="@exec:$bin"
     RD_CMD_MODULE[$cmd]="$id"
+    RD_CMD_GROUP[$cmd]="$cmd"
+    RD_CMD_PRIMARY[$cmd]="$cmd"
   done < <(jq -r '.commands[]? // empty' "$mf" 2>/dev/null)
 }
 

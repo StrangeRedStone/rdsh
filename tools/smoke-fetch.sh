@@ -75,6 +75,12 @@ n="$(printf '%s\n' "$out" | versions | wc -l)"
 out="$(run fetch --list --limit=7 2>&1)"
 n="$(printf '%s\n' "$out" | versions | wc -l)"
 [ "$n" = 7 ] && ok '--limit=7' || bad "--limit=7 条数=${n}"
+out="$(run fetch -ar 2>&1)"
+n="$(printf '%s\n' "$out" | versions | wc -l)"
+[ "$n" = 20 ] && ok '组合短旗标 -ar（all+rc，20 条）' || bad "组合短旗标条数=${n}"
+out="$(run fetch -n5 2>&1)"
+n="$(printf '%s\n' "$out" | versions | wc -l)"
+[ "$n" = 5 ] && ok '-n5 等价 -n 5' || bad "-n5 条数=${n}"
 
 echo '--- 4) 负样本 / 帮助 ---'
 out="$(run fetch --limit 0 2>&1)"; rc=$?

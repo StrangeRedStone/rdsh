@@ -12,10 +12,9 @@
 # rdsh-module: end
 
 cmd_data() {
-  [ $# -ge 1 ] || die "用法: rdsh data [-o] <序号|版本名|项目名|检出路径>"
   local open=0 args=() a
   for a in "$@"; do case "$a" in -o|--open ) open=1 ;; * ) args+=("$a") ;; esac; done
-  local entry; entry=$(resolve_target "${args[0]}") || die '解析目标失败'
+  local entry; entry=$(resolve_target "${args[0]:-}") || die '解析目标失败'   # 省略目标 = current
   [[ "$entry" == UNMANAGED:* ]] && die '该检出未纳入管理，先运行: rdsh add <路径> --mode iso|link|body'
   local ver data
   ver=$(entry_field "$entry" 1); data=$(entry_field "$entry" 4)

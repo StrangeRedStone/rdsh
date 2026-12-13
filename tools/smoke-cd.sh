@@ -70,10 +70,15 @@ out="$(run cd 2>&1)"; rc=$?
 has "$out" '已管理检出（2）' '列表对象数正确'
 has "$out" "$B/rdsh/ck-b" '列表含 ck-b 完整路径'
 has "$out" '数据:' '列表含数据 home'
-out="$(run cd 9.9.7-rc.2 2>&1)"; rc=$?
-[ "$out" = "$B/rdsh/ck-b" ] && ok '版本号解析到精确检出' || bad "版本号解析错：$out"
-out="$(run cd ck-a 2>&1)"; rc=$?
-[ "$out" = "$B/rdsh/ck-a" ] && ok '目录名解析到检出' || bad "目录名解析错：$out"
+out="$(run cd 9.9.7-rc.2 --print 2>&1)"; rc=$?
+[ "$out" = "$B/rdsh/ck-b" ] && ok '版本号解析到精确检出（--print）' || bad "版本号解析错：$out"
+out="$(run cd ck-a --print 2>&1)"; rc=$?
+[ "$out" = "$B/rdsh/ck-a" ] && ok '目录名解析到检出（--print）' || bad "目录名解析错：$out"
+printf 'pwd\nexit\n' | env -u RDSH_BASE -u RDSH_MANAGE_ROOT -u RDSH_DATA_ROOT -u RDSH_BACKUP_ROOT \
+  -u RDSH_SHARED_HOME -u RDSH_STATE_ROOT -u RDSH_RUN_DIR -u RDSH_DEBUG_ROOT \
+  -u RDSH_PLUGIN_ROOT -u DSH_LOG_DIR -u DSH_WEB_PORT \
+  RDSH_CONFIG="$B/rdsh-config" RDSH_BASE="$B" bash "$B/rdsh/Rdsh.sh" cd ck-a >/tmp/smoke-cd-enter.out 2>&1
+has "$(cat /tmp/smoke-cd-enter.out)" "$B/rdsh/ck-a" '默认进入目标目录的子 shell' 
 
 echo '--- 2) --json / --manage ---'
 out="$(run cd --json 2>&1)"; rc=$?
@@ -82,7 +87,7 @@ printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert
 out="$(run cd 9.9.7-rc.2 --json 2>&1)"
 printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["dir"].endswith("ck-b")' 2>/dev/null \
   && ok '单目标 --json 含 dir' || bad '单目标 --json 错'
-[ "$(run cd --manage 2>&1)" = "$B/rdsh" ] && ok '--manage 指向部署目录' || bad '--manage 路径错'
+[ "$(run cd --manage --print 2>&1)" = "$B/rdsh" ] && ok '--manage 指向部署目录（--print）' || bad '--manage 路径错'
 
 echo '--- 3) --exec ---'
 out="$(run cd 9.9.7-rc.2 --exec -- pwd 2>&1)"; rc=$?

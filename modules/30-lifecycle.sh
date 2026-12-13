@@ -19,14 +19,18 @@
 # rdsh-module: command=uninstall:cmd_uninstall
 # rdsh-module: end
 
-cmd_exec() {  # exec <版本|序号|项目名|debug-id|路径> -- <命令...>
+cmd_exec() {  # exec [<目标>] -- <命令...>；省略目标 = current
   local target="" a; local -a args=()
-  while [ $# -gt 0 ]; do
-    a="$1"
-    if [ "$a" = "--" ]; then shift; args=("$@"); break; fi
-    target="$a"; shift
-  done
-  [ -n "$target" ] || die '用法: rdsh exec <版本|序号|项目名|debug-id|路径> -- <命令...>'
+  if [ "${1:-}" = "--" ]; then
+    target="$(entry_field "$(pick_default)" 3)"; shift; args=("$@")
+  else
+    while [ $# -gt 0 ]; do
+      a="$1"
+      if [ "$a" = "--" ]; then shift; args=("$@"); break; fi
+      target="$a"; shift
+    done
+  fi
+  [ -n "$target" ] || die '用法: rdsh exec [目标] -- <命令...>（省略目标 = current）'
   [ "${#args[@]}" -gt 0 ] || die '用法: rdsh exec <目标> -- <命令...>（-- 后面是要跑的命令）'
   local dir home entry
   if [ -n "$(debug_get "$target" home)" ]; then
@@ -42,10 +46,11 @@ cmd_exec() {  # exec <版本|序号|项目名|debug-id|路径> -- <命令...>
   ( cd "$dir" && DSH_HOME="$home" exec "${args[@]}" )
 }
 
-cmd_cd() {  # cd [<目标>] [--manage] [--list|--json] [--enter] [--exec -- <命令...>]
-  # 设计：默认**打印**检出绝对路径（给 $(...) 用）。父 shell 的 cwd 无法被子进程改，
-  # 所以 --enter 明确表示"进一个子 shell"；rdsh 不做图形界面（TUI/GUI 由 dsh 提供）。
-  local target="" list=0 json=0 enter=0 exec_mode=0 manage=0 a
+cmd_cd() {  # cd [<目标>] [--print] [--manage] [--list|--json] [--enter] [--exec -- <命令...>]
+  # 用户 2026-12-13：默认要“直接去那里”，不是打印路径。
+  # 子进程改不了父 shell 的 cwd，所以默认进入目标目录的**子 shell**（exit 返回）；
+  # 脚本要路径用 --print；--json 机器可读。
+  local target="" list=0 json=0 enter=0 print=0 exec_mode=0 manage=0 a
   local -a args=()
   while [ $# -gt 0 ]; do
     a="$1"
@@ -53,14 +58,15 @@ cmd_cd() {  # cd [<目标>] [--manage] [--list|--json] [--enter] [--exec -- <命
       --list|-l ) list=1 ;;
       --json ) json=1 ;;
       --enter|-e ) enter=1 ;;
+      --print|-p ) print=1 ;;
       --exec ) exec_mode=1 ;;
       --manage|-m ) manage=1 ;;
       -- ) shift; args=("$@"); break ;;
       -h|--help )
-        printf '用法: rdsh cd [<目标>] [--manage] [--list|--json] [--enter] [--exec -- <命令…>]\n'
-        printf '  默认打印已管理检出的绝对路径；--list 列出全部；--json 机器可读；\n'
-        printf '  --manage 指向 rdsh 部署目录（migrate.sh / patch-manager.sh 所在处）；\n'
-        printf '  --enter 进入该目录的子 shell；--exec 在该目录下执行命令。\n'
+        printf '用法: rdsh cd [<目标>] [--print] [--manage] [--list|--json] [--enter] [--exec -- <命令…>]\n'
+        printf '  默认进入目标目录的子 shell（等价于 cd 到那里；exit 返回）；\n'
+        printf '  --print 只打印绝对路径（给 $(...) / 脚本用）；--list 列出全部；--json 机器可读；\n'
+        printf '  --manage 指向 rdsh 部署目录；--exec 在该目录下执行命令。\n'
         return 0 ;;
       -* ) die "未知选项：$a（用 rdsh cd --help）" ;;
       * ) if [ -z "$target" ]; then target="$a"; else die "多余参数：$a"; fi ;;
@@ -68,8 +74,13 @@ cmd_cd() {  # cd [<目标>] [--manage] [--list|--json] [--enter] [--exec -- <命
     shift
   done
   [ "$enter" = 1 ] && [ "$exec_mode" = 1 ] && die '--enter 与 --exec 只能选一个'
+  [ "$enter" = 1 ] && [ "$print" = 1 ] && die '--enter 与 --print 只能选一个'
   [ "$exec_mode" = 1 ] && [ "${#args[@]}" -eq 0 ] && die '--exec 需要 -- <命令…>（例如 rdsh cd --manage --exec -- bash migrate.sh a b）'
-  { [ "$exec_mode" = 1 ] || [ "$enter" = 1 ]; } && [ -z "$target" ] && [ "$manage" = 0 ] && die '--exec / --enter 需要先给目标（或 --manage）'
+  # 未指定目标但明确要“进入/打印/执行”时，默认 current（用户 2026-12-13）
+  if [ -z "$target" ] && [ "$list" = 0 ] && [ "$manage" = 0 ] && [ "$json" = 0 ] \
+     && { [ "$print" = 1 ] || [ "$enter" = 1 ] || [ "$exec_mode" = 1 ]; }; then
+    target="$(entry_field "$(pick_default)" 3)"   # 目录名，供 resolve_target 解析
+  fi
   [ "$list" = 1 ] && [ -n "$target" ] && die '--list 不接受目标'
   [ "$manage" = 1 ] && [ -n "$target" ] && die '--manage 不接受目标'
   if [ "$json" = 1 ] && ! command -v jq >/dev/null 2>&1; then die '--json 需要 jq'; fi
@@ -80,8 +91,9 @@ cmd_cd() {  # cd [<目标>] [--manage] [--list|--json] [--enter] [--exec -- <命
     [ -d "$dir" ] || die "rdsh 部署目录不存在：$dir"
     if [ "$json" = 1 ]; then jq -cn --arg dir "$dir" '{kind:"manage",dir:$dir}'; return 0; fi
     if [ "$exec_mode" = 1 ]; then ( cd "$dir" && unset DSH_HOME; exec "${args[@]}" ); return 0; fi
-    if [ "$enter" = 1 ]; then ( cd "$dir" && unset DSH_HOME; exec "${SHELL:-bash}" -i ); return 0; fi
-    printf '%s\n' "$dir"; return 0
+    if [ "$print" = 1 ]; then printf '%s\n' "$dir"; return 0; fi
+    log "进入子 shell：$dir（rdsh 部署目录；exit 返回）"
+    ( cd "$dir" && unset DSH_HOME; exec "${SHELL:-bash}" -i ); return 0
   fi
 
   # 列表（无目标 / --list）
@@ -109,7 +121,7 @@ cmd_cd() {  # cd [<目标>] [--manage] [--list|--json] [--enter] [--exec -- <命
         printf '       数据: %s\n' "$data"
         i=$((i+1))
       done
-      printf '用 rdsh cd <序号|版本|目录名|路径> 打印单个路径；或其 --enter / --exec。\n'
+      printf '用 rdsh cd <序号|版本|目录名|路径> 进入该目录；--print 只打印路径；--exec 执行命令。\n'
     fi
     return 0
   fi
@@ -135,12 +147,9 @@ cmd_cd() {  # cd [<目标>] [--manage] [--list|--json] [--enter] [--exec -- <命
     ( cd "$dir" && DSH_HOME="${home:-}" exec "${args[@]}" )
     return 0
   fi
-  if [ "$enter" = 1 ]; then
-    log "进入子 shell：$dir（DSH_HOME=${home:-（默认）}；exit 返回）"
-    ( cd "$dir" && export DSH_HOME="${home:-}"; exec "${SHELL:-bash}" -i )
-    return 0
-  fi
-  printf '%s\n' "$dir"
+  if [ "$print" = 1 ]; then printf '%s\n' "$dir"; return 0; fi
+  log "进入子 shell：$dir（DSH_HOME=${home:-（默认）}；exit 返回）"
+  ( cd "$dir" && export DSH_HOME="${home:-}"; exec "${SHELL:-bash}" -i )
 }
 
 # ---- 子命令实现 ----
@@ -405,7 +414,16 @@ cmd_stop() {
     [ "$n" -gt 0 ] || die "没有匹配 “$arg” 的在跑实例（用 rdsh status 看）"
     [ "$n" -eq 1 ] || die "“$arg” 匹配到 $n 个实例，请改用 --port 指定"
   else
-    sel="$(printf '%s\n' "$rows" | sort -t'|' -k1,1nr | head -1)"   # 默认：端口最大
+    # 默认：current 的实例；没有 current 实例才退回“端口最大”
+    local _ce="" _cdir=""
+    _ce="$(current_entry 2>/dev/null || true)"
+    [ -n "$_ce" ] && _cdir="$(entry_field "$_ce" 2)"
+    if [ -n "$_cdir" ]; then
+      sel="$(printf '%s\n' "$rows" | awk -F'|' -v d="$_cdir" '$4==d' | sort -t'|' -k1,1nr | head -1)"
+      [ -n "$sel" ] || die "current 版本没有在跑的实例；用 --all / --port N，或点名其他目标"
+    else
+      sel="$(printf '%s\n' "$rows" | sort -t'|' -k1,1nr | head -1)"
+    fi
   fi
 
   # ---- 自杀检测（目标是不是本进程的祖先） ----
@@ -485,8 +503,7 @@ cmd_stop() {
 }
 
 cmd_install() {
-  [ $# -ge 1 ] || die "用法: rdsh install <序号|版本名|项目名|检出路径>"
-  local entry; entry=$(resolve_target "$1")
+  local entry; entry=$(resolve_target "${1:-}")   # 省略目标 = current
   [[ "$entry" == UNMANAGED:* ]] && die '该检出未纳入管理，先运行: rdsh add <路径> --mode iso|link|body'
   ensure_built "$(entry_field "$entry" 2)"
 }
@@ -506,7 +523,7 @@ cmd_uninstall() {
       *)  targets+=("$a") ;;
     esac
   done
-  [ "${#targets[@]}" -gt 0 ] || die '用法: rdsh uninstall <序号|版本|项目名|路径>... [--dry-run|--apply]'
+  [ "${#targets[@]}" -gt 0 ] || targets=("$(entry_field "$(pick_default)" 3)")   # 省略目标 = current
   for t in "${targets[@]}"; do
     entry="$(resolve_target "$t")"
     [[ "$entry" == UNMANAGED:* ]] && die "未纳入管理的路径不能卸载：${entry#UNMANAGED:}（先用 rdsh add 纳入，或手工处理）"

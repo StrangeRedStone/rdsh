@@ -50,7 +50,8 @@
 |---|---|
 | `rdsh` / `rdsh run [版本\|序号\|路径]…` | 列表菜单 / 启动 1..N 个实例（默认**后台化** + 端口**递增**；`--dry-run` 预览，`--foreground` 占终端） |
 | `rdsh stop [目标\|端口]` | 停实例：默认停"**端口最大的那一个**"（后进先出）；`--all` 从大到小、`--port N` 点名、`--dry-run` 只打印、`--probe` 只验投递链路 |
-| `rdsh list` | 列版本（检出状态 / 数据目录） |
+| `rdsh list` | 列版本（检出状态 / 数据目录）；**current 固定序号 1**，未指定目标默认 current |
+| `rdsh cd [目标] [--print]` | 进入目标目录的子 shell（等价于 `cd` 到那里；`exit` 返回）；`--print` 只打印绝对路径（脚本/`$(...)` 用） |
 | `rdsh module list\|index\|search\|...` | **模组管理**：列内置/已装；网络索引（多源，`--refresh`）；安装外部模组（**默认直接安装**，`--dry-run` 只出计划，sha256 硬校验，网络只允许 `exec`）；移除进回收站；校验哈希/接口/依赖 |
 | `rdsh index [N]` / `rdsh search <关键词>` | `rdsh module index` / `search` 的顶层简写；`index 5` 只看最近 5 条 |
 | `rdsh compat [--json]` | **兼容性矩阵**：加载器/模组 iface、已装 DSH 版本与各模组声明的 `dsh=` 范围；退出码 0/1/2 |

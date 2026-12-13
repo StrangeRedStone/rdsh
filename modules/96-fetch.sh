@@ -25,9 +25,9 @@ rdsh fetch —— 列举 / 拉取 dsh 版本
   rdsh fetch rc       只看 rc；alpha 同理
   rdsh fetch rc 5     只看 rc，最近 5 个
   rdsh fetch -a       全部
-选项: -n/--limit N  -a/--all  -r/--rc  -A/--alpha  -l/--list  --refresh
+选项: -n/--limit N  -a/--all  -r/--rc  -A/--alpha  -l/--list  -R/--refresh（可组合：-ar）
 
-拉取: --tarball | --git | --full | --install | --dry-run | --dir 名字
+拉取: -t/--tarball | -g/--git | -F/--full | -i/--install | -D/--dry-run | -d/--dir 名字
 USAGE
 }
 
@@ -72,16 +72,34 @@ cmd_fetch() {
   local list=0 tarball=0 gitmode=1 full=0 do_install=0 dry=0 dirname="" ver=""
   local limit show_all=0 only_alpha=0 only_rc=0 a
   limit="$(rdsh_list_default_limit)"
+  # 短参数可组合：-ar / -Ar；-n5 等价 -n 5。只展开已知的无值短旗标，避免误伤 --long。
+  local -a _argv=()
+  local _a _s _ok _i _ch
+  for _a in "$@"; do
+    case "$_a" in
+      -n[0-9]*) _argv+=("-n" "${_a#-n}") ;;
+      -[aArRltgFi][aArRltgFi]*)
+        _s="${_a#-}"; _ok=1
+        for (( _i=0; _i<${#_s}; _i++ )); do
+          _ch="${_s:_i:1}"
+          case "$_ch" in a|A|r|R|l|t|g|F|i) _argv+=("-$_ch") ;; *) _ok=0; break ;; esac
+        done
+        [ "$_ok" = 1 ] || _argv+=("$_a")
+        ;;
+      *) _argv+=("$_a") ;;
+    esac
+  done
+  set -- "${_argv[@]}"
   while [ $# -gt 0 ]; do
     a="$1"
     case "$a" in
       --list|-l) list=1; shift ;;
-      --tarball) tarball=1; gitmode=0; shift ;;
-      --git) gitmode=1; tarball=0; shift ;;
-      --full) full=1; shift ;;
-      --install) do_install=1; shift ;;
-      --dry-run) dry=1; shift ;;
-      --refresh) REFRESH=1; shift ;;
+      --tarball|-t) tarball=1; gitmode=0; shift ;;
+      --git|-g) gitmode=1; tarball=0; shift ;;
+      --full|-F) full=1; shift ;;
+      --install|-i) do_install=1; shift ;;
+      --dry-run|-D) dry=1; shift ;;
+      --refresh|-R) REFRESH=1; shift ;;
       --limit|-n)
         [ $# -ge 2 ] || die '--limit 需要数字'
         limit="$2"; shift 2 ;;
@@ -89,7 +107,7 @@ cmd_fetch() {
       --all|-a) show_all=1; shift ;;
       --rc|-r) only_rc=1; shift ;;
       --alpha|-A) only_alpha=1; shift ;;
-      --dir)
+      --dir|-d)
         [ $# -ge 2 ] || die '--dir 需要名字'
         dirname="$2"; shift 2 ;;
       --dir=*) dirname="${a#*=}"; shift ;;

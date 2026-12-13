@@ -83,17 +83,25 @@ collect_entries() {
   fi
 }
 
-sort_entries() {  # 按版本语义倒序，最新在前（序号 1 = 默认）
+sort_entries() {  # current 固定序号 1；其余按版本语义倒序（最新在前）
+  # 用户 2026-12-13 定：current 与序号 1 对应，避免误开新下载但未启用的版本。
   # 同版本多份时**必须确定**：主键版本倒序、次键检出目录名升序 ——
   # 否则"谁先拿到裸版本号"取决于 glob/sort 的任意顺序（B7 实测踩到）
-  local -a tmp=()
-  local e line v base
+  local -a cur=() rest=() tmp=()
+  local e line v base key role
   for e in "${ENTRIES[@]}"; do
+    key="$(entry_key "$e")"
+    role="$(state_role_of "$key")"
+    if [ "$role" = "current" ]; then cur+=("$e"); else rest+=("$e"); fi
+  done
+  for e in "${rest[@]}"; do
     v="${e%%|*}"; base="${e#*|}"; base="${base%%|*}"
     tmp+=("$v|$base|$e")
   done
-  mapfile -t tmp < <(printf '%s\n' "${tmp[@]}" | sort -t'|' -k1,1Vr -k2,2)
-  ENTRIES=()
+  if [ "${#tmp[@]}" -gt 0 ]; then
+    mapfile -t tmp < <(printf '%s\n' "${tmp[@]}" | sort -t'|' -k1,1Vr -k2,2)
+  fi
+  ENTRIES=("${cur[@]}")
   for line in "${tmp[@]}"; do ENTRIES+=("${line#*|*|}"); done
 }
 
@@ -181,7 +189,21 @@ list_entries() {
   printf '       角色来自状态账本：rdsh state（current/baseline/retire-candidate/retired/installed）\n'
 }
 
-pick_default() { printf '%s\n' "${ENTRIES[0]}"; }
+pick_default() {  # 未指定目标时的默认：current；没有 current 才用最新
+  local e
+  for e in "${ENTRIES[@]}"; do
+    [ "$(state_role_of "$(entry_key "$e")")" = "current" ] && { printf '%s\n' "$e"; return 0; }
+  done
+  printf '%s\n' "${ENTRIES[0]}"
+}
+
+current_entry() {  # 当前 current 条目（无则空）
+  local e
+  for e in "${ENTRIES[@]}"; do
+    [ "$(state_role_of "$(entry_key "$e")")" = "current" ] && { printf '%s\n' "$e"; return 0; }
+  done
+  return 1
+}
 
 # 只保留安全的可打印字符：字母数字 + 空白 + 常见路径/名称符号，
 # 其余(控制键、转义序列、箭头残片、括号等)一律剔除。
