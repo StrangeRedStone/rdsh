@@ -121,6 +121,19 @@ resolve() {
   local arg="$1" i=0 d base ver
   [[ "$arg" == ~* ]] && arg="${arg/#\~/$HOME}"
   if [[ "$arg" == */* || "$arg" == .* ]] && [ -d "$arg" ]; then printf '%s|%s' "$(read_version "$arg")" "$arg"; return; fi
+  # 0) `rdsh ls` 的序号（如 1 2）—— 与列表口径一致，避免把纯数字当片段多命中
+  if [[ "$arg" =~ ^[0-9]+$ ]] && [ -f "$MANAGE_ROOT/Rdsh.sh" ]; then
+    local _v
+    _v="$(RDSH_BASE="$BASE" RDSH_MANAGE_ROOT="$MANAGE_ROOT" RDSH_DATA_ROOT="$DATA_ROOT" \
+          bash "$MANAGE_ROOT/Rdsh.sh" ls 2>/dev/null | sed -nE "s/^ *\[$arg\] +([^ ]+).*/\1/p" | head -1)"
+    if [ -n "$_v" ]; then
+      for d in "$MANAGE_ROOT"/*/; do
+        [ -d "$d" ] || continue
+        d="${d%/}"
+        if [ "$(read_version "$d")" = "$_v" ]; then printf '%s|%s' "$_v" "$d"; return 0; fi
+      done
+    fi
+  fi
   # 第一遍：精确匹配（版本号或目录名）—— 优先，避免被 "v2.0.0-checkout" 这类目录抢走
   for d in "$MANAGE_ROOT"/*/; do
     [ -d "$d" ] || continue
@@ -403,7 +416,9 @@ has_item credentials && copy_once .credentials.yaml
 if has_item settings; then
   if [ -f "$MANAGE_ROOT/Rdsh.sh" ]; then
     step "4.5/7 settings.yaml（schema 感知携带 + 账本登记）"
-    if [ "$DRY" = "1" ]; then
+    if [ "$DRY" = "1" ] && [ ! -d "$DST_HOME" ]; then
+      printf '  [dry-run] 目标 home 尚未创建；settings 携带留到真迁移（先建 home）再执行\n'
+    elif [ "$DRY" = "1" ]; then
       bash "$MANAGE_ROOT/Rdsh.sh" settings carry "$SRC_HOME" "$DST_HOME" --dry-run 2>&1 | sed 's/^/    /' || warn 'settings 携带预演失败（不影响迁移）'
     else
       bash "$MANAGE_ROOT/Rdsh.sh" settings carry "$SRC_HOME" "$DST_HOME" 2>&1 | sed 's/^/    /' || warn 'settings 携带失败（文件仍由 L1 复制的那份保留）'
