@@ -233,10 +233,9 @@ PY
 merge_profile_manifest() {
   local src="$SRC_HOME/profiles/web/package.json" dst="$DST_HOME/profiles/web/package.json"
   [ -f "$src" ] || { printf '  - 源没有 profiles/web/package.json，跳过 profile 清单合并\n'; return 0; }
-  mkdir -p "$DST_HOME/profiles/web"
   if [ ! -f "$dst" ]; then
     act "源 profile 清单 → 目标（目标此前无 profile；首次启动后需复核新版本默认 bundles）"
-    [ "$DRY" = "0" ] && cp -a "$src" "$dst"
+    [ "$DRY" = "0" ] && { mkdir -p "$DST_HOME/profiles/web"; cp -a "$src" "$dst"; }
     return 0
   fi
   [ "$DRY" = "1" ] && { act "合并 profile 清单 $src → $dst（只加 @local/link*/plugins 依赖与对应 bundles）"; return 0; }
