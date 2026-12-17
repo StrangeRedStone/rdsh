@@ -2,6 +2,15 @@
 
 本文件记录 rdsh 的显著变更。日期为实测/提交日期。
 
+## 2.3.2 — 2026-12-17
+
+### 迁移收口
+
+- `migrate.sh` 新增目标 profile 修复：复制 `created-plugins`、把 `link:` 从源检出/源 home 改写到目标，并执行 `pnpm install --no-frozen-lockfile`（`--no-profile-install` 可关）。
+- `migrate.sh` 新增**启动冒烟**（默认开，`--no-boot-smoke` 可关）：迁移后在临时端口启动目标，检查 `required plugin` / `启动失败` / `did not import`；失败即硬停，`--force` 才能接受。
+- `-a/--all` 且会话策略默认 none 时，plan 顶部明确提示「会话是否搬由 --sessions 决定」。
+- `migrate.sh` 版本 2.3.2；冒烟与 selfupdate 覆盖。
+
 ## 2.3.1 — 2026-12-16
 
 ### 修复

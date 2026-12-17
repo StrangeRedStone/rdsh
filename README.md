@@ -35,7 +35,7 @@
 
 | 痛点 | rdsh 的做法 |
 |---|---|
-| 换一个 dsh 版本 = 一次高风险手工搬迁 | `migrate.sh` 一条命令：备份 → 建链 → 搬数据 → 装插件 → 探针 → 记回退基线；源/目标支持 `rdsh ls` 序号（如 `rdsh migrate 1 2`） |
+| 换一个 dsh 版本 = 一次高风险手工搬迁 | `migrate.sh` 一条命令：备份 → 建链 → 搬数据 → 装插件 → 探针 → **临时端口启动冒烟** → 记回退基线；源/目标支持 `rdsh ls` 序号（如 `rdsh migrate 1 2`）；profile `link:`/`created-plugins`/依赖自动归位 |
 | 多版本并行时数据互相污染 | 每个版本独立 `DSH_HOME`（`$BASE/.dsh-suite/data/<版本>/`） |
 | 与版本无关的作者资产（skills / lessons / AGENTS）在版本间分叉 | 外置到**稳定根** `$BASE/.dsh-suite/shared/`，各版本 home 内只建软链 |
 | 插件代码在新旧版本各存一份、修一处另一处不变 | **权威副本** `$BASE/.dsh-suite/plugins/` + `plugin-sync.sh`（带方向守卫） |

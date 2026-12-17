@@ -25,6 +25,8 @@
 #     --force|-f            接受已声明可忽略的检查失败（不会越过安全闸门）
 #     --no-backup           跳过备份（不推荐；会写进回退基线备注）
 #     --no-probe-live       探针不做实机实测门（默认做：隔离 home 启动 + 真实工具调用）
+#     --boot-smoke|--no-boot-smoke  迁移后临时端口启动目标并检查 required plugin（默认做；失败即硬停）
+#     --no-profile-install  不自动在目标 profile 跑 pnpm install（默认做；启动冒烟前需要）
 #
 # 环境覆盖（默认与 Rdsh.sh 一致；便于隔离测试）:
 #   DSH_DATA_ROOT   $BASE/.dsh          DSH_MANAGE_ROOT $BASE/dsh
@@ -55,6 +57,8 @@ ITEMS="all"               # 逗号分隔的迁移内容项；all=全部（直接
 FORCE=0
 DO_BACKUP=1
 PROBE_LIVE=1        # 探针 v2 的实机实测门（隔离 home 启动 + 真实工具调用）；--no-probe-live 可关
+BOOT_SMOKE=1        # 迁移后临时端口启动目标，检查 required plugin；失败硬停（--force 可越过）
+PROFILE_INSTALL=1   # 目标 profile 自动 pnpm install（启动冒烟前需要）；--no-profile-install 可关
 SRC_ARG=""
 DST_ARG=""
 ALL_ITEMS="sessions,storages,settings,credentials,assets,plugins,profile,probe"
@@ -86,6 +90,9 @@ while [ $# -gt 0 ]; do
     --force|-f) FORCE=1; shift ;;
     --probe-live) PROBE_LIVE=1; shift ;;
     --no-probe-live) PROBE_LIVE=0; shift ;;
+    --boot-smoke) BOOT_SMOKE=1; shift ;;
+    --no-boot-smoke) BOOT_SMOKE=0; shift ;;
+    --no-profile-install) PROFILE_INSTALL=0; shift ;;
     -h|--help) usage; exit 0 ;;
     -*) die "未知选项：$a（用 --help）" ;;
     *) if [ -z "$SRC_ARG" ]; then SRC_ARG="$a"; elif [ -z "$DST_ARG" ]; then DST_ARG="$a"; else die "多余参数：$a"; fi; shift ;;
@@ -285,12 +292,101 @@ PY
 }
 
 
+# profile 链接/created-plugins/依赖修复（rc.2 实测教训）
+# 通用版只复制源 profile 清单；目标 checkout/home 变了，必须：
+#   - 复制 created-plugins（@dsh-local 等本地可见插件）
+#   - 把 link: 里源 checkout / 源 home 的路径改写为目标
+#   - 在目标 profile 跑 pnpm install，否则启动冒烟会缺 node_modules
+repair_profile_links() {
+  local pkg="$DST_HOME/profiles/web/package.json" srcprof="$SRC_HOME/profiles/web"
+  [ -f "$pkg" ] || return 0
+  if [ -d "$srcprof/created-plugins" ] && [ ! -e "$DST_HOME/profiles/web/created-plugins" ]; then
+    act "复制 created-plugins → $DST_HOME/profiles/web/created-plugins"
+    [ "$DRY" = "0" ] && { mkdir -p "$DST_HOME/profiles/web"; cp -a "$srcprof/created-plugins" "$DST_HOME/profiles/web/created-plugins"; }
+  fi
+  if [ "$DRY" = "1" ]; then
+    printf '  [dry-run] 改写 profile link: 源检出/源 home → 目标；并按需 pnpm install\n'
+    return 0
+  fi
+  python3 - "$pkg" "$SRC_CHECKOUT" "$DST_CHECKOUT" "$SRC_HOME" "$DST_HOME" <<'PY'
+import json, sys
+pkg, sc, dc, sh, dh = sys.argv[1:6]
+d = json.load(open(pkg))
+changed = []
+for k, v in (d.get('dependencies', {}) or {}).items():
+    if not isinstance(v, str) or not v.startswith('link:'):
+        continue
+    old = v[5:]
+    new = old.replace(sc, dc).replace(sh, dh)
+    if new != old:
+        d['dependencies'][k] = 'link:' + new
+        changed.append((k, old, new))
+json.dump(d, open(pkg, 'w'), ensure_ascii=False, indent=2)
+open(pkg, 'a').write('\n')
+for k, old, new in changed:
+    print('LINK\t' + k + '\t' + old + '\t' + new)
+PY
+}
+
+install_profile_deps() {
+  local p="$DST_HOME/profiles/web"
+  [ -f "$p/package.json" ] || return 0
+  if [ "$PROFILE_INSTALL" != "1" ]; then printf '  - --no-profile-install：跳过目标 profile pnpm install（启动冒烟可能失败）\n'; return 0; fi
+  if ! command -v pnpm >/dev/null 2>&1; then warn '找不到 pnpm，跳过目标 profile 安装；启动冒烟前需手工 pnpm install'; return 0; fi
+  act "在目标 profile 执行 pnpm install（补齐 node_modules/link）"
+  if [ "$DRY" = "0" ]; then
+    if ! ( cd "$p" && pnpm install --no-frozen-lockfile ) >/tmp/rdsh-migrate-profile-install.log 2>&1; then
+      warn "目标 profile pnpm install 失败（详见 /tmp/rdsh-migrate-profile-install.log）；启动冒烟可能失败"
+    else
+      printf '  + 目标 profile 依赖已安装\n'
+    fi
+  fi
+}
+
+# 临时端口启动冒烟：只启动目标、检查 required plugin/启动失败，随后立即停止；不留下运行实例。
+boot_smoke() {
+  local port="" log="" rc=0 fail=0
+  if [ "$BOOT_SMOKE" != "1" ]; then printf '  - --no-boot-smoke：跳过目标启动冒烟\n'; return 0; fi
+  if [ ! -f "$DST_CHECKOUT/apps/cli/src/bin.ts" ] || [ ! -f "$MANAGE_ROOT/Rdsh.sh" ]; then
+    warn '目标不是可启动的真实检出（或缺 Rdsh.sh），跳过启动冒烟'
+    return 0
+  fi
+  for p in 3090 3091 3092 3093 3094 3095 3096 3097 3098 3099; do
+    if ! ss -ltn 2>/dev/null | awk '{print $4}' | grep -qE "(^|:)$p$"; then port="$p"; break; fi
+  done
+  [ -n "$port" ] || { warn '3090-3099 无空闲端口，跳过启动冒烟'; return 0; }
+  log="$LOG_DIR/web-$DST_VER-$port.log"
+  if [ "$DRY" = "1" ]; then
+    act "临时启动 $DST_VER 在端口 $port → 检查 required plugin → 立即停止（日志 $log）"
+    return 0
+  fi
+  step "6.5/7 启动冒烟：临时启动 $DST_VER（端口 $port）"
+  bash "$MANAGE_ROOT/Rdsh.sh" start "$DST_VER" --port "$port" --no-open --timeout 60 > /tmp/rdsh-migrate-boot-smoke.out 2>&1 || rc=$?
+  if [ "$rc" != "0" ]; then fail=1; fi
+  if [ -f "$log" ] && grep -qE 'startup failed|required plugin|did not activate|failed to import|ValidationError' "$log"; then fail=1; fi
+  if [ "$fail" = "1" ]; then
+    bash "$MANAGE_ROOT/Rdsh.sh" stop --port "$port" >/dev/null 2>&1 || true
+    printf '  [migrate!] 启动冒烟失败（rc=%s）；日志：%s\n' "$rc" "$log"
+    sed -n '1,12p' /tmp/rdsh-migrate-boot-smoke.out 2>/dev/null | sed 's/^/    /' || true
+    if [ "$FORCE" = "1" ]; then
+      warn '-f：接受启动冒烟失败继续（目标可能起不来，先看日志）'
+      return 0
+    fi
+    die '启动冒烟失败：required plugin/启动检查未通过；先修再迁，或 --force 接受（不推荐）'
+  fi
+  bash "$MANAGE_ROOT/Rdsh.sh" stop --port "$port" >/dev/null 2>&1 || true
+  printf '  + 启动冒烟通过：端口 %s 已释放（required plugin/启动检查 clean）\n' "$port"
+}
+
 step "迁移计划（P1：只检测 / 只留痕 / 只放行）"
 printf '  源   : %s  (home %s)\n' "$SRC_VER" "$SRC_HOME"
 printf '  目标 : %s  (home %s)\n' "$DST_VER" "$DST_HOME"
 printf '  作者资产根 : %s（L2：各版本 home 内只建软链，不复制）\n' "$SHARED_ROOT"
 printf '  内容项     : %s\n' "$ITEMS"
 printf '  会话策略   : %s%s\n' "$SESSIONS_MODE" "$([ "$SESSIONS_MODE" = file ] && printf '（%s）' "$SESSIONS_FILE")"
+if [ "$SESSIONS_MODE" = "none" ] && has_item sessions; then
+  printf '  [提示] -a/--all 只表示内容项包含 sessions；会话实际是否搬由 --sessions 决定（默认 none，且不搬运行中会话）\n'
+fi
 printf '  备份目录   : %s\n' "$BACKUP_DIR"
 printf '  模式       : %s\n' "$([ "$DRY" = "1" ] && echo 'dry-run（不写入任何东西）' || echo '实际执行')"
 
@@ -527,6 +623,8 @@ if has_item profile; then
     printf '  - 源没有 cordis.patch.yml，跳过\n'
   fi
   merge_profile_manifest
+  repair_profile_links
+  install_profile_deps
 else
   printf '  - 未选 profile，跳过 patch 与 profile 清单合并\n'
 fi
@@ -574,6 +672,13 @@ fi
 [ "$DRY" = "0" ] && printf '  提示：CLI 在 DSH 进程外运行（无真 ctx）→ C 维「服务运行时注册」不具结论性；启动目标版本后可在会话里用 compat_check 复跑（那里有真 ctx）\n'
 else
   printf '  - 未选 probe，跳过兼容性探针\n'
+fi
+
+# ---- 6.5 启动冒烟：临时启动目标，required plugin 未激活/启动失败即硬停 ----
+if has_item probe && [ "$DRY" = "0" ]; then
+  boot_smoke
+elif has_item probe && [ "$DRY" = "1" ] && [ "$BOOT_SMOKE" = "1" ]; then
+  printf '\n== 6.5/7 启动冒烟（计划） ==\n'; boot_smoke
 fi
 
 # ---- 7. 回退基线（状态账本） ----
