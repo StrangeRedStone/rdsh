@@ -39,6 +39,11 @@ bad() { FAIL=$((FAIL+1)); printf '  FAIL %s\n' "$1"; }
 has() { case "$1" in *"$2"*) ok "$3" ;; *) bad "$3（缺：$2）" ;; esac; }
 rc_is(){ [ "$1" = "$2" ] && ok "$3" || bad "$3（期望 rc=$2，实际 $1）"; }
 
+echo '--- 0) 零检查门：plugin check 0 个不得报绿 ---'
+out="$(run plugin check 2>&1)"; rc=$?
+[ "$rc" = 1 ] && ok 'plugin check 0 个 rc=1' || bad "plugin check 0 个 rc=$rc（应 1）"
+has "$out" '检查了 0 个外部能力' '明确报 0 个'
+
 echo '--- 1) plugin new：生成可跑骨架 ---'
 out="$(run plugin new demo)"; rc=$?
 rc_is "$rc" 0 'new rc=0'

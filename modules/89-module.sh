@@ -342,8 +342,8 @@ cmd_module_check() {
     printf 'OK\n'
   done < <(find -L "$RDSH_MODULE_LOCAL" -mindepth 3 -maxdepth 3 -name module.json -path '*/current/*' 2>/dev/null | sort)
   if [ "$n" -eq 0 ]; then
-    printf '[module-check] 检查了 0 个外部模组（不是通过）\n'
-    return 0
+    printf '[module-check] 检查了 0 个外部模组（不是通过；零检查不得报绿）\n' >&2
+    return 1
   fi
   if [ "$err" = 0 ]; then printf '[module-check] 结论：%s 个外部模组通过\n' "$n"; return 0
   else printf '[module-check] 结论：%s 个外部模组有发现（见上）\n' "$n" >&2; return "$err"; fi

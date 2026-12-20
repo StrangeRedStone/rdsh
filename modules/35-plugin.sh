@@ -123,7 +123,7 @@ cmd_plugin_check() {
   if [ $# -gt 0 ]; then files=("$@"); else
     while IFS= read -r f; do [ -n "$f" ] && files+=("$f"); done < <(plugin_files)
   fi
-  [ "${#files[@]}" -gt 0 ] || { echo "没有外部能力可查（$RDSH_PLUGINS_DIR 为空或不存在）"; return 0; }
+  [ "${#files[@]}" -gt 0 ] || { echo "检查了 0 个外部能力（$RDSH_PLUGINS_DIR 为空或不存在；不是通过）" >&2; return 1; }
   for f in "${files[@]}"; do
     local fbad=0 why=""
     if [ ! -f "$f" ]; then echo "✗ 不存在：$f"; failfiles=$((failfiles+1)); continue; fi

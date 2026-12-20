@@ -146,6 +146,11 @@ if [ "${DSH_RESTART_NOLOG:-0}" != "1" ] \
   fi
 fi
 
+# --no-detach 只在 DSH 之外的安全排障里可用；在 DSH 会话内会让旧实例仍被占用时就去起新实例。
+if [ "$NO_DETACH" = "1" ] && inside_dsh; then
+  die "--no-detach 不能在 DSH 会话内使用；去掉它让脚本投递到 systemd 单元，或到 DSH 外再跑。" 2
+fi
+
 # --------------------------------------------------------- 逃生舱：投递到 systemd
 if [ "$DRY" = "0" ] && [ "$NO_DETACH" = "0" ] && [ "${DSH_RESTART_DETACHED:-0}" != "1" ] && inside_dsh; then
   mkdir -p "$LOG_DIR"; chmod 700 "$LOG_DIR" 2>/dev/null || true
@@ -244,31 +249,12 @@ if [ "$DELAY" -gt 0 ]; then
 fi
 
 # ------------------------------------------------------------------ 5) 优雅停旧实例
-PARENT_PID=""
+# 停旧实例统一走 `rdsh stop`（15-instances.sh 的 stop_one）：归属校验、systemd 整 cgroup 停机、
+# pnpm 包装进程清理、等端口释放都在那一处；这里不再维护第二套 kill/wait 逻辑。
 if [ -n "$OLD_PID" ]; then
-  PARENT_PID="$(proc_ppid "$OLD_PID")"
-  log "向 PID $OLD_PID 发 SIGTERM（优雅停机：DSH 会先 dispose 整棵树，上限 5s）…"
-  kill -TERM "$OLD_PID" 2>/dev/null || warn "kill -TERM $OLD_PID 失败（可能已退出）"
-
-  waited=0
-  while port_listening; do
-    if [ "$waited" -ge "$TIMEOUT" ]; then
-      die "等了 ${TIMEOUT}s 端口 $PORT 仍被占用，已放弃启动（旧实例可能没退干净）。手工检查：ss -ltnp 'sport = :$PORT'" 2
-    fi
-    sleep 1; waited=$((waited + 1))
-  done
-  log "端口 $PORT 已释放（等了 ${waited}s）。"
-
-  # pnpm 包装进程可能残留（child 退出后通常自己走；没走则补一刀，仍按归属校验）
-  if [ -n "$PARENT_PID" ] && [ -d "/proc/$PARENT_PID" ]; then
-    sleep 1
-    if [ -d "/proc/$PARENT_PID" ]; then
-      pcmd="$(proc_cmdline "$PARENT_PID")"; pcwd="$(proc_cwd "$PARENT_PID")"
-      case "$pcmd$pcwd" in
-        *"pnpm dsh web"*) log "包装进程 PID $PARENT_PID（pnpm）仍在，补发 SIGTERM。"; kill -TERM "$PARENT_PID" 2>/dev/null || true ;;
-        *) warn "PID $PARENT_PID 仍在但不是 pnpm 包装进程（cmd=$pcmd），不动它。" ;;
-      esac
-    fi
+  log "停止旧实例（统一走 rdsh stop --port $PORT --timeout $TIMEOUT）…"
+  if ! "$RDSH_BIN" stop --port "$PORT" --timeout "$TIMEOUT"; then
+    die "rdsh stop 未能确认端口 $PORT 释放，已放弃启动（手工检查：ss -ltnp 'sport = :$PORT'）" 2
   fi
 else
   log "端口空闲：没有旧实例需要停。"

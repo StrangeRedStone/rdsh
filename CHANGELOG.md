@@ -2,6 +2,14 @@
 
 本文件记录 rdsh 的显著变更。日期为实测/提交日期。
 
+## 2.3.6 — 2026-12-20
+
+### 技术债包收口
+
+- **检查器门**：`rdsh plugin check` 无目标、`rdsh module check` 0 个外部模组现在明确返回 1（零检查不得报绿）；doctor/selfcheck 原有计数守卫保留；两个冒烟加入零检查负样本。
+- **stop/restart 收敛**：`rdsh-restart.sh` 停旧实例改为调用 `rdsh stop --port --timeout`，不再维护第二套 kill/wait/pnpm 清理；`--no-detach` 在 DSH 会话内拒绝（避免停不完就起新实例）。
+- 全量冒烟 25；`selfupdate` 25；CI 复验。
+
 ## 2.3.5 — 2026-12-20
 
 ### CI 修复

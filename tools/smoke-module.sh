@@ -34,11 +34,16 @@ run() { env -u RDSH_MODULE_DIR -u RDSH_MODULE_LOCAL -u RDSH_MODULE_INDEXES \
 
 echo '--- 1) 加载器 / 版本 / 帮助 / 自检 ---'
 out="$(run version 2>&1)"; rc=$?
-[ "$rc" = 0 ] && has "$out" '2.3.5' 'rdsh version 报 2.3.5'
+[ "$rc" = 0 ] && has "$out" '2.3.6' 'rdsh version 报 2.3.6'
 out="$(run help 2>&1)"; rc=$?
 [ "$rc" = 0 ] && has "$out" 'rdsh module' 'help 列出 module 命令'
 run selfcheck >/dev/null 2>&1 && ok 'selfcheck 通过' || bad 'selfcheck 失败'
 has "$(run compat --json 2>/dev/null)" '"rdsh_version"' 'compat --json 输出合法'
+
+echo '--- 1.5) 零检查门：module check 0 个不得报绿 ---'
+out="$(run module check 2>&1)"; rc=$?
+[ "$rc" = 1 ] && ok 'module check 0 个 rc=1' || bad "module check 0 个 rc=$rc（应 1）"
+has "$out" '检查了 0 个外部模组' '明确报 0 个'
 
 echo '--- 2) 索引 / 安装（本地 file:// 源） ---'
 EXT="$T/x-hello.sh"
