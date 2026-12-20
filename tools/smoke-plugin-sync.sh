@@ -13,7 +13,10 @@ set -u
 case "${1:-}" in -h|--help) sed -n '2,/^# =\{20,\}$/p' "$0"; exit 0 ;; esac
 HERE="$(dirname "$(readlink -f "$0")")"
 ROOT="$(dirname "$HERE")"
-PS="${1:-$ROOT/plugin-sync.sh}"
+case "${1:-}" in
+  ""|*Rdsh.sh) PS="$ROOT/plugin-sync.sh" ;;
+  *) PS="$1" ;;
+esac
 H="$ROOT/tools/plugin-build-record.sh"
 [ -f "$PS" ] || { echo "找不到 plugin-sync.sh: $PS" >&2; exit 2; }
 [ -f "$H" ] || { echo "找不到 plugin-build-record.sh: $H" >&2; exit 2; }
