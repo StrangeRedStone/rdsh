@@ -2,6 +2,14 @@
 
 本文件记录 rdsh 的显著变更。日期为实测/提交日期。
 
+## 2.3.4 — 2026-12-20
+
+### 构建记录（技术债包）
+
+- 新增 `tools/plugin-build-record.sh`：构建脚本结束时写 `<plugin>/.build-record.json`（源码位置、builtAt、checksum）。
+- `plugin-sync` 优先按构建记录 `builtAt` 判断方向；记录缺失/校验和不符才回退 mtime，并明确提示。
+- `tools/publish.sh` 白名单纳入 helper；新增 `tools/smoke-plugin-sync.sh`（10 通过）；全量 25 冒烟。
+
 ## 2.3.3 — 2026-12-17
 
 ### 修复

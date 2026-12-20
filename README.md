@@ -38,7 +38,7 @@
 | 换一个 dsh 版本 = 一次高风险手工搬迁 | `migrate.sh` 一条命令：备份 → 建链 → 搬数据 → 装插件 → 探针 → **临时端口启动冒烟** → 记回退基线；源/目标支持 `rdsh ls` 序号（如 `rdsh migrate 1 2`）；profile `link:`/`created-plugins`/依赖自动归位；`--dry-run` 严格零写入 |
 | 多版本并行时数据互相污染 | 每个版本独立 `DSH_HOME`（`$BASE/.dsh-suite/data/<版本>/`） |
 | 与版本无关的作者资产（skills / lessons / AGENTS）在版本间分叉 | 外置到**稳定根** `$BASE/.dsh-suite/shared/`，各版本 home 内只建软链 |
-| 插件代码在新旧版本各存一份、修一处另一处不变 | **权威副本** `$BASE/.dsh-suite/plugins/` + `plugin-sync.sh`（带方向守卫） |
+| 插件代码在新旧版本各存一份、修一处另一处不变 | **权威副本** `$BASE/.dsh-suite/plugins/` + `plugin-sync.sh`（带方向守卫；构建记录优先，缺失回退 mtime） |
 | 升级换了检出，打过的补丁全丢 | `patch-manager.sh` 重放补丁，冲突即停手、绝不半应用 |
 | 升级后想回退但没有基线 | 每次迁移把「源/目标/备份/还原命令/探针结论」追加进 `回退基线.md` |
 
@@ -296,7 +296,7 @@ rdsh start
 - **检出放在 `MANAGE_ROOT` 下**（默认 `$BASE/rdsh`；经典 `$BASE/dsh` 自动回退）。未显式配置、且 `$BASE/rdsh` 不是本工具所在处时，`MANAGE_ROOT` 会回退到**脚本自身目录**——所以 `git clone` 到任意目录后可直接运行，检出也会落在那里（已被 `.gitignore` 忽略）。要换位置用 `rdsh base <路径>` 或设 `RDSH_MANAGE_ROOT`。
 - **写功能冒烟要连配置一起隔离**：`RDSH_CONFIG` 若被环境注入、或 `$BASE/rdsh` 里没有 `Rdsh.sh`（触发自定位回退），"只换 HOME"的隔离测试仍会打到真机。`tools/smoke-state.sh` 演示了正确做法。
 - **状态账本首次使用要播种**：0.4.0 之前装的机器没有账本，`rdsh state list` 会提示 `--init`；未播种时 `rdsh list` 的角色列显示 `-`（不报错）。
-- `plugin-sync` 的方向判断基于 **mtime**，是近似值（`cp -a` 会保留时间、手改会刷新）；更稳的「构建记录」尚未实现。
+- `plugin-sync` 优先按 **构建记录**（`.build-record.json`：source/builtAt/checksum）判断方向；记录缺失/校验和不符才回退 mtime 并提示。构建脚本已写记录；现有未重建插件尚无记录。
 - 插件权威副本「谁最新」目前由人（或 `--adopt`）决定，**没有自动构建流水线**。
 - `rdsh fetch` 依赖 GitHub；网络不畅时可能失败（`--list` 有 10 分钟磁盘缓存与 `git ls-remote` 回退）。
 - `settings.yaml` 是**每版本一份真文件**（顶层键随 schema 变，故不做稳定根软链）；跨版本用 `rdsh settings carry` **schema 感知携带**（`migrate.sh` 第 4.5 步自动调用），并在账本里登记路径与 sha 指纹（`rdsh settings show` 能看出漂移）。

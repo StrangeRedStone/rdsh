@@ -22,6 +22,8 @@
 #   plugin-sync.sh --init [<版本>]         # 首次建立权威副本（默认取最新版本 home）
 #   plugin-sync.sh --status                # 一览：各 home 的插件与权威的关系
 #   通用选项: --dry-run / --base <目录>（覆盖 $BASE）
+#   构建记录: 若插件有 .build-record.json（source/builtAt/checksum，由 tools/plugin-build-record.sh 写），
+#             方向判断优先用 builtAt；记录缺失/校验和不符则回退 mtime 并提示。
 #
 # 冻结声明（2026-10-01 加）：`<home>/plugins/.frozen` 存在 = 该 home 的插件副本是"当时那一版"的
 #   凝固件（旧回退 home），与权威副本不同**属于设计** → --check/--sync 都跳过它并在输出里说明。
