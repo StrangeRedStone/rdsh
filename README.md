@@ -99,7 +99,8 @@
 |---|---|
 | `migrate.sh` | 跨版本迁移器（七步、幂等、**全脚本无 `rm`**、`--dry-run`） |
 | `reindex-workspaces.sh` | 重建工作区归属（手拷会话后 UI 显示「未分组」时用；**须先停实例**） |
-| `plugin-sync.sh` | 插件一致性：`--check` / `--sync` / `--adopt` / `--init` / `--status` |
+| `plugin-sync.sh` | 插件一致性：`--check` / `--sync` / `--adopt` / `--init` / `--status`（构建记录优先，缺失回退 mtime） |
+| `tools/plugin-build-record.sh` | 构建结束时写插件 `.build-record.json`（source/builtAt/checksum） |
 | `rdsh-restart.sh` | 安全重启当前 web 实例（systemd 逃逸舱；`--dry-run` / `--probe`） |
 | `patch-manager.sh` | 补丁管理：`list` / `status` / `apply` / `revert` / `export` |
 

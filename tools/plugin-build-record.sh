@@ -11,6 +11,9 @@
 # 校验和口径与 plugin-sync 的 digest 一致：排除 node_modules/、contracts.json*、.build-record.json
 # =============================================================================
 set -euo pipefail
+case "${1:-}" in
+  -h|--help) sed -n '2,/^# =\{20,\}$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
 PLUGIN="${1:?用法: plugin-build-record.sh <插件目录>}"
 PLUGIN="$(cd "$PLUGIN" && pwd)"
 [ -d "$PLUGIN" ] || { echo "插件目录不存在: $PLUGIN" >&2; exit 2; }
