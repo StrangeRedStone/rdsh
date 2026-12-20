@@ -110,14 +110,14 @@ is_frozen() {  # <home>
 # 目录内最新文件的时间戳（用于"目标比权威更新"的守卫）
 # 排除 contracts.json* —— 它是各 home 自己的记录，mtime 新不代表"代码更新"（否则守卫会误跳过）
 newest_mtime() {
-  find "$1" -type f -not -path '*/node_modules/*' -not -name 'contracts.json*' -printf '%T@\n' 2>/dev/null | sort -n | tail -1
+  find "$1" -type f -not -path '*/node_modules/*' -not -name 'contracts.json*' -not -name '.build-record.json' -printf '%T@\n' 2>/dev/null | sort -n | tail -1
 }
 
 # 代码摘要：排除 node_modules 与 contracts.json*（含 contracts.json.bak-YYYYMMDD-HHMMSS 历史残留）
 digest() {
   local dir="$1"
   [ -d "$dir" ] || { printf 'MISSING'; return; }
-  ( cd "$dir" && find . -type f -not -path './node_modules/*' -not -name 'contracts.json*' -print0 \
+  ( cd "$dir" && find . -type f -not -path './node_modules/*' -not -name 'contracts.json*' -not -name '.build-record.json' -print0 \
       | sort -z | xargs -0 sha256sum 2>/dev/null | sha256sum | cut -c1-12 )
 }
 # 代码差异计数（判据与 --check 完全同源）：只数「内容不同」与「权威有、目标缺」，
@@ -127,13 +127,38 @@ digest() {
 code_diff_count() {  # <canon> <home>
   local a="$1" b="$2"
   [ -d "$b" ] || { printf '999999'; return; }
-  LC_ALL=C diff -rq --exclude=node_modules --exclude='contracts.json*' "$a" "$b" 2>/dev/null \
+  LC_ALL=C diff -rq --exclude=node_modules --exclude='contracts.json*' --exclude='.build-record.json' "$a" "$b" 2>/dev/null \
     | grep -cE '^Files |^Only in '"$a" || true
 }
 # 差异明细（同样口径）
 diff_files() {
   local a="$1" b="$2"
-  diff -rq --exclude=node_modules --exclude='contracts.json*' "$a" "$b" 2>/dev/null | sed 's/^/      /' || true
+  diff -rq --exclude=node_modules --exclude='contracts.json*' --exclude='.build-record.json' "$a" "$b" 2>/dev/null | sed 's/^/      /' || true
+}
+
+# 构建记录：<plugin>/.build-record.json 的 builtAt；记录必须与当前代码 checksum 相符才采用。
+# 不采用时返回空串，让调用方回退 mtime（并说明），不拿坏记录做决定。
+record_built_at() {
+  local dir="$1" rec="$1/.build-record.json" c b
+  [ -f "$rec" ] || return 0
+  c="$(python3 - "$rec" <<'PY'
+import json, sys
+try:
+    print(json.load(open(sys.argv[1])).get('checksum', ''))
+except Exception:
+    pass
+PY
+)"
+  [ -n "$c" ] && [ "$c" = "$(digest "$dir")" ] || return 0
+  b="$(python3 - "$rec" <<'PY'
+import json, sys
+try:
+    print(json.load(open(sys.argv[1])).get('builtAt', ''))
+except Exception:
+    pass
+PY
+)"
+  printf '%s' "$b"
 }
 
 show_status() {
@@ -242,13 +267,23 @@ cmd_sync() {
       if [ -d "$dst" ] && [ "$(code_diff_count "$CANON/$p" "$dst")" = "0" ]; then
         printf '    %-14s = 代码一致（目标独有文件保留，不覆盖）\n' "$p"; continue
       fi
-      # 守卫：目标里有比权威副本更新的文件（常见于"在某个 home 里直接改好并部署"）→ 默认不覆盖
+      # 守卫：目标比权威副本"更新"（常见于在某个 home 里直接改好并部署）→ 默认不覆盖。
+      # 优先用 .build-record.json 的 builtAt；记录缺失/校验和不符才回退 mtime（并告知）。
       if [ -d "$dst" ] && [ "$FORCE" != "1" ]; then
-        t_new="$(newest_mtime "$dst")"; c_new="$(newest_mtime "$CANON/$p")"
-        if [ -n "$t_new" ] && [ -n "$c_new" ] && awk -v a="$t_new" -v b="$c_new" 'BEGIN{exit !(a>b)}'; then
-          warn "    $p：目标比权威副本更新（$(date -d "@${t_new%.*}" '+%m-%d %H:%M') > $(date -d "@${c_new%.*}" '+%m-%d %H:%M')）—— 跳过"
-          warn "         若那份才是最新的：plugin-sync.sh --adopt $v（反向提升）；确实要覆盖：--force"
-          continue
+        t_rec="$(record_built_at "$dst")"; c_rec="$(record_built_at "$CANON/$p")"
+        if [ -n "$t_rec" ] && [ -n "$c_rec" ]; then
+          if [[ "$t_rec" > "$c_rec" ]]; then
+            warn "    $p：目标比权威副本更新（构建记录 builtAt：$t_rec > $c_rec）—— 跳过"
+            warn "         若那份才是最新的：plugin-sync.sh --adopt $v（反向提升）；确实要覆盖：--force"
+            continue
+          fi
+        else
+          t_new="$(newest_mtime "$dst")"; c_new="$(newest_mtime "$CANON/$p")"
+          if [ -n "$t_new" ] && [ -n "$c_new" ] && awk -v a="$t_new" -v b="$c_new" 'BEGIN{exit !(a>b)}'; then
+            warn "    $p：目标比权威副本更新（无有效构建记录，回退 mtime：$(date -d "@${t_new%.*}" '+%m-%d %H:%M') > $(date -d "@${c_new%.*}" '+%m-%d %H:%M')）—— 跳过"
+            warn "         若那份才是最新的：plugin-sync.sh --adopt $v（反向提升）；确实要覆盖：--force"
+            continue
+          fi
         fi
       fi
       act "同步 $p → $dst（旧副本备份到 $bak）"
