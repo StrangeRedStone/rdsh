@@ -527,6 +527,7 @@ cmd_show() {
   local head=3; [ "${1:-}" = "--head" ] && { head="${2:-3}"; }
   [ -n "$id" ] || die "用法: show <session-id> [--head N]"
   local dir="$ARCHIVE/objects/session-$id"
+  [ -d "$dir" ] || dir="$ARCHIVE/objects/$id"
   [ -d "$dir" ] || die "档案库里没有这个会话: $id"
   echo "  目录: $dir"
   echo "  文件:"; find "$dir" -maxdepth 1 -type f -printf '    %8s  %f\n'
@@ -559,6 +560,7 @@ cmd_export() {
   local to=""; [ "${1:-}" = "--to" ] && to="${2:-}"
   [ -n "$id" ] && [ -n "$to" ] || die "用法: export <session-id> --to <目录>"
   local dir="$ARCHIVE/objects/session-$id"
+  [ -d "$dir" ] || dir="$ARCHIVE/objects/$id"
   [ -d "$dir" ] || die "档案库里没有这个会话: $id"
   mkdir -p "$to"
   local f out; out="$to/session-$id.jsonl"

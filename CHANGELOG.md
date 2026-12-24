@@ -2,6 +2,13 @@
 
 本文件记录 rdsh 的显著变更。日期为实测/提交日期。
 
+## 2.3.7 — 2026-12-24
+
+### 会话档案适配 bx-17 图形下载
+
+- `session-archive.sh export/show` 同时接受 `objects/session-<id>` 与当前的裸 `objects/<id>`；图形入口下载不再因命名差异失败。
+- `dsh-workbench-box` 加「会话档案」list → select → download 小范围验证（插件侧）。
+
 ## 2.3.6 — 2026-12-20
 
 ### 技术债包收口

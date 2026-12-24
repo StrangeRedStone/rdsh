@@ -182,7 +182,7 @@ plugin_env() {  # <能力 id> —— 把**已解析**的环境显式交给外部
   export RDSH_PATCHES_ROOT="$PATCHES_ROOT"
   export RDSH_PLUGIN_ROOT="$PLUGIN_ROOT"
   export RDSH_LOG_DIR="$LOG_DIR"
-  export RDSH_VERSION="${RDSH_VERSION:-2.3.6}"
+  export RDSH_VERSION="${RDSH_VERSION:-2.3.7}"
   export RDSH_MODULE_IFACE="${RDSH_MODULE_IFACE:-2}"
   export RDSH_EXEC_IFACE="${RDSH_EXEC_IFACE:-1}"
   export RDSH_MODULE_DIR="${RDSH_MODULE_DIR:-$MANAGE_ROOT/modules}"
@@ -229,7 +229,7 @@ read_version() {  # 检出根 -> 版本号（package.json 优先，否则用目�
 #   * 外部模组（exec）装在 $RDSH_MODULE_LOCAL/<id>/<ver>/，清单是 module.json；
 #     不 source、只 exec —— 网络来的代码绝不进主进程。
 # =============================================================================
-RDSH_VERSION="2.3.6"
+RDSH_VERSION="2.3.7"
 RDSH_MODULE_IFACE=2
 RDSH_EXEC_IFACE=1
 RDSH_MODULE_DIR="${RDSH_MODULE_DIR:-${RDSH_SELF_DIR:-$MANAGE_ROOT}/modules}"
